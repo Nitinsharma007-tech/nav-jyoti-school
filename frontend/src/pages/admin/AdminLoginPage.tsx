@@ -63,8 +63,8 @@ export const AdminLoginPage: React.FC = () => {
           <span>Back to School Website</span>
         </Link>
 
-        <div className="w-16 h-16 rounded-full overflow-hidden bg-white p-1 mx-auto shadow-xl border-2 border-school-gold">
-          <img src="/logo.svg" alt="Nav Jyoti Logo" className="w-full h-full object-contain" />
+        <div className="w-20 h-20 rounded-full overflow-hidden bg-white p-1 mx-auto shadow-2xl border-2 border-school-gold">
+          <img src="/logo.png" alt="Nav Jyoti Official Logo" className="w-full h-full object-contain" />
         </div>
 
         <h2 className="mt-4 text-center font-serif text-3xl font-bold tracking-tight text-white">

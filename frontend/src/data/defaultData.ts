@@ -2,7 +2,7 @@ import { SchoolSettings, Notice, SchoolEvent, GalleryItem, StaffMember, Testimon
 
 export const defaultSettings: SchoolSettings = {
   school_name: "Nav Jyoti Sr. Sec. School",
-  tagline: "Nurturing Minds, Building Character, Inspiring Excellence",
+  tagline: "Imagine, Participate, Create",
   location: "Samalkha, Karnal, Haryana, India",
   address: "Nav Jyoti Sr. Sec. School Campus, Samalkha, District Karnal, Haryana - 132101, India",
   email: "navjyoti.samalkha@gmail.com",

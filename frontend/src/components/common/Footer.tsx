@@ -15,15 +15,16 @@ export const Footer: React.FC = () => {
           
           {/* Column 1: School Identity */}
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-white p-0.5 border border-school-gold">
-                <img src="/logo.svg" alt="Nav Jyoti Logo" className="w-full h-full object-contain" />
+            <div className="flex items-center gap-3.5">
+              <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 bg-white p-0.5 border-2 border-school-gold shadow-md">
+                <img src="/logo.png" alt="Nav Jyoti Official Logo" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h3 className="font-serif font-bold text-lg text-white leading-tight">
                   {defaultSettings.school_name}
                 </h3>
-                <p className="text-xs text-school-gold tracking-wide">Samalkha, Karnal</p>
+                <p className="text-xs text-school-gold tracking-wider uppercase font-semibold">Samalkha, Karnal</p>
+                <p className="text-[11px] text-slate-300 italic">"Imagine, Participate, Create"</p>
               </div>
             </div>
 

@@ -42,16 +42,22 @@ export const Navbar: React.FC = () => {
           
           {/* Logo & School Name */}
           <Link to="/" className="flex items-center gap-3.5 group">
-            <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-school-navy p-0.5 shadow-sm border border-school-gold/40 group-hover:scale-105 transition-transform">
-              <img src="/logo.svg" alt="Nav Jyoti Sr. Sec. School Logo" className="w-full h-full object-contain" />
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden flex-shrink-0 bg-white p-0.5 shadow-md border-2 border-school-gold/50 group-hover:scale-105 transition-transform">
+              <img src="/logo.png" alt="Nav Jyoti Sr. Sec. School Official Logo" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col">
               <span className="font-serif font-bold text-lg sm:text-xl text-school-navy tracking-tight leading-tight group-hover:text-school-blue transition-colors">
                 {defaultSettings.school_name}
               </span>
-              <span className="text-xs text-school-slate-light tracking-wider uppercase font-medium">
-                Samalkha, Karnal (Haryana)
-              </span>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[11px] text-school-slate-light tracking-wider uppercase font-semibold">
+                  Samalkha, Karnal
+                </span>
+                <span className="hidden sm:inline-block w-1 h-1 rounded-full bg-school-gold"></span>
+                <span className="hidden sm:inline-block text-[11px] text-school-gold-dark font-medium italic">
+                  Imagine, Participate, Create
+                </span>
+              </div>
             </div>
           </Link>
 

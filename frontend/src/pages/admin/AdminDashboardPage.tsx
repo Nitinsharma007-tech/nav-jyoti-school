@@ -383,8 +383,8 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Top Admin Header */}
       <header className="bg-school-navy text-white px-6 py-4 shadow-md flex justify-between items-center border-b-2 border-school-gold sticky top-0 z-40">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-white p-0.5 overflow-hidden border border-school-gold flex-shrink-0">
-            <img src="/logo.svg" alt="Nav Jyoti Logo" className="w-full h-full object-contain" />
+          <div className="w-11 h-11 rounded-full bg-white p-0.5 overflow-hidden border-2 border-school-gold flex-shrink-0 shadow-xs">
+            <img src="/logo.png" alt="Nav Jyoti Official Logo" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="font-serif font-bold text-base sm:text-lg leading-tight text-white">
