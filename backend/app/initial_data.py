@@ -1,0 +1,154 @@
+import os
+import app.models # Ensures all models are registered in Base.metadata
+from app.core.database import engine, Base, SessionLocal
+from app.core.security import get_password_hash
+from app.models.user import User
+from app.models.notice import Notice
+from app.models.event import SchoolEvent
+from app.models.gallery import GalleryImage
+from app.models.settings import WebsiteSetting
+
+def init_db():
+    print("Creating all database tables in Base.metadata...")
+    Base.metadata.create_all(bind=engine)
+
+    db = SessionLocal()
+    try:
+        # Check Superadmin user
+        admin = db.query(User).filter(User.username == "admin").first()
+        if not admin:
+            print("Seeding initial superadmin user (admin)...")
+            admin_user = User(
+                username="admin",
+                email="navjyoti.samalkha@gmail.com",
+                full_name="School Administrator",
+                hashed_password=get_password_hash("admin123"),
+                role="superadmin",
+                is_active=True
+            )
+            db.add(admin_user)
+            db.commit()
+            print("Superadmin user created.")
+
+        # Seed initial website settings
+        initial_settings = {
+            "school_name": "Nav Jyoti Sr. Sec. School",
+            "tagline": "Nurturing Minds, Building Character, Inspiring Excellence",
+            "location": "Samalkha, Karnal, Haryana, India",
+            "address": "Nav Jyoti Sr. Sec. School Campus, Samalkha, District Karnal, Haryana - 132101, India",
+            "email": "navjyoti.samalkha@gmail.com",
+            "phone": "+91 (Contact Available on Request)",
+            "office_hours": "Monday to Saturday: 8:00 AM – 2:30 PM (Sunday Closed)",
+            "admission_open": "true",
+            "academic_year": "2026 - 2027",
+            "director_name": "Mr. Pawan Kumar",
+            "principal_name": "Mrs. Sulekha Sharma"
+        }
+
+        for key, val in initial_settings.items():
+            existing = db.query(WebsiteSetting).filter(WebsiteSetting.key == key).first()
+            if not existing:
+                db.add(WebsiteSetting(key=key, value=val))
+        db.commit()
+
+        # Seed initial notices
+        if db.query(Notice).count() == 0:
+            print("Seeding default official notices...")
+            sample_notices = [
+                Notice(
+                    title="Admissions Open for Academic Session 2026-2027",
+                    content="Registrations and admission enquiries are currently accepted for the upcoming academic session. Parents may fill out the online admission enquiry form or visit the school administrative office during office hours.",
+                    category="Admission",
+                    published_date="2026-11-15",
+                    is_pinned=True,
+                    attachment_name="Admission_Guidelines_2026.pdf"
+                ),
+                Notice(
+                    title="Parent-Teacher Interaction Meeting Schedule",
+                    content="The upcoming Parent-Teacher Meeting will be conducted on the last Saturday of this month between 9:00 AM and 1:00 PM. Parents are encouraged to discuss student academic progress and attendance.",
+                    category="Academic",
+                    published_date="2026-11-10",
+                    is_pinned=True
+                ),
+                Notice(
+                    title="Annual Sports and Athletics Meet Notice",
+                    content="Preparations and selections for the upcoming inter-house sports events will commence next week. Interested students should register with their physical education instructors.",
+                    category="Event",
+                    published_date="2026-11-05"
+                ),
+                Notice(
+                    title="Winter School Timings Implementation",
+                    content="Please note that winter administrative and instructional timings will take effect starting next Monday. School gates open at 8:15 AM and disperse at 2:15 PM.",
+                    category="General",
+                    published_date="2026-10-28"
+                )
+            ]
+            for n in sample_notices:
+                db.add(n)
+            db.commit()
+
+        # Seed initial events
+        if db.query(SchoolEvent).count() == 0:
+            print("Seeding initial events...")
+            sample_events = [
+                SchoolEvent(
+                    title="Annual Cultural Day & Prize Distribution",
+                    description="An evening celebrating student talents in music, drama, folk dances, and academic merit awards.",
+                    date="December 18, 2026",
+                    time="10:00 AM - 2:00 PM",
+                    location="School Main Auditorium",
+                    category="Cultural",
+                    image_url="https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80",
+                    is_upcoming=True
+                ),
+                SchoolEvent(
+                    title="Science & Technology Model Exhibition",
+                    description="Students display working models, experiments, and creative scientific concepts across physics, chemistry, and biology.",
+                    date="December 05, 2026",
+                    time="9:30 AM - 1:30 PM",
+                    location="Science Laboratories & Exhibition Hall",
+                    category="Academic",
+                    image_url="https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80",
+                    is_upcoming=True
+                )
+            ]
+            for e in sample_events:
+                db.add(e)
+            db.commit()
+
+        # Seed gallery items
+        if db.query(GalleryImage).count() == 0:
+            print("Seeding default gallery photographs...")
+            sample_gallery = [
+                GalleryImage(
+                    title="School Campus & Academic Building",
+                    category="Campus",
+                    image_url="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80",
+                    caption="The front academic building and green campus surrounding.",
+                    display_order=1
+                ),
+                GalleryImage(
+                    title="Modern Science Laboratories",
+                    category="Academics",
+                    image_url="https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1200&q=80",
+                    caption="Equipped science practical lab for observational learning.",
+                    display_order=2
+                ),
+                GalleryImage(
+                    title="School Library & Reading Zone",
+                    category="Campus",
+                    image_url="https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80",
+                    caption="A quiet space stocked with reference books, periodicals, and literature.",
+                    display_order=3
+                )
+            ]
+            for g in sample_gallery:
+                db.add(g)
+            db.commit()
+
+        print("Database initialization and initial seeding complete!")
+    finally:
+        db.close()
+
+if __name__ == "__main__":
+    init_db()

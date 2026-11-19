@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F3C978" />
+      <stop offset="50%" stop-color="#D6AD60" />
+      <stop offset="100%" stop-color="#9C7728" />
+    </linearGradient>
+    <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1C3D5A" />
+      <stop offset="100%" stop-color="#102A43" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Ring -->
+  <circle cx="100" cy="100" r="92" fill="url(#blueGrad)" stroke="url(#goldGrad)" stroke-width="4" />
+  <circle cx="100" cy="100" r="85" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" stroke-dasharray="4 2" />
+
+  <!-- Laurel Wreath Leaves (Left) -->
+  <path d="M 45 130 C 35 105, 45 75, 70 50" fill="none" stroke="url(#goldGrad)" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M 42 115 Q 32 110 38 102 Q 46 108 42 115 Z" fill="url(#goldGrad)" />
+  <path d="M 46 95 Q 36 90 42 82 Q 50 88 46 95 Z" fill="url(#goldGrad)" />
+  <path d="M 54 75 Q 46 68 53 60 Q 60 67 54 75 Z" fill="url(#goldGrad)" />
+
+  <!-- Laurel Wreath Leaves (Right) -->
+  <path d="M 155 130 C 165 105, 155 75, 130 50" fill="none" stroke="url(#goldGrad)" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M 158 115 Q 168 110 162 102 Q 154 108 158 115 Z" fill="url(#goldGrad)" />
+  <path d="M 154 95 Q 164 90 158 82 Q 150 88 154 95 Z" fill="url(#goldGrad)" />
+  <path d="M 146 75 Q 154 68 147 60 Q 140 67 146 75 Z" fill="url(#goldGrad)" />
+
+  <!-- The Torch / Jyoti Flame (New Light) -->
+  <path d="M 100 40 C 112 55, 115 72, 106 82 C 103 85, 97 85, 94 82 C 85 72, 88 55, 100 40 Z" fill="url(#goldGrad)" />
+  <path d="M 100 52 C 105 60, 106 70, 102 75 C 100 77, 98 77, 96 75 C 93 70, 95 60, 100 52 Z" fill="#FFF5DC" />
+  
+  <!-- Torch Handle / Base -->
+  <path d="M 94 85 L 106 85 L 103 102 L 97 102 Z" fill="url(#goldGrad)" />
+  <polygon points="92,102 108,102 100,112" fill="url(#goldGrad)" />
+
+  <!-- Open Book of Knowledge -->
+  <path d="M 100 120 C 115 112, 135 114, 148 122 L 148 148 C 135 140, 115 138, 100 146 C 85 138, 65 140, 52 148 L 52 122 C 65 114, 85 112, 100 120 Z" fill="#F8FAFC" stroke="url(#goldGrad)" stroke-width="2" />
+  <line x1="100" y1="120" x2="100" y2="146" stroke="url(#goldGrad)" stroke-width="2" />
+  <path d="M 60 127 C 72 122, 88 123, 96 128" stroke="#1C3D5A" stroke-width="1.2" stroke-linecap="round" />
+  <path d="M 60 134 C 72 129, 88 130, 96 135" stroke="#1C3D5A" stroke-width="1.2" stroke-linecap="round" />
+  <path d="M 140 127 C 128 122, 112 123, 104 128" stroke="#1C3D5A" stroke-width="1.2" stroke-linecap="round" />
+  <path d="M 140 134 C 128 129, 112 130, 104 135" stroke="#1C3D5A" stroke-width="1.2" stroke-linecap="round" />
+
+  <!-- School Initials Banner -->
+  <rect x="68" y="155" width="64" height="18" rx="4" fill="url(#goldGrad)" />
+  <text x="100" y="168" font-family="'Playfair Display', serif" font-weight="700" font-size="11" fill="#102A43" text-anchor="middle" letter-spacing="1.5">ESTD 1998</text>
+</svg>
