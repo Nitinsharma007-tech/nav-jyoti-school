@@ -81,6 +81,7 @@ alembic upgrade head
 python app/initial_data.py
 
 # 4. Start FastAPI server
+cd backend
 uvicorn app.main:app --reload --port 8000
 ```
 
