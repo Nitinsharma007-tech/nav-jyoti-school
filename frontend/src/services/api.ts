@@ -165,7 +165,7 @@ export async function deleteAdmissionEnquiry(id: number) {
 // ================= NOTICES =================
 export async function fetchPublicNotices(): Promise<Notice[] | null> {
   try {
-    const res = await fetch(`${API_BASE}/notices/public`);
+    const res = await fetch(`${API_BASE}/notices/public`, { cache: 'no-store' });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -213,7 +213,7 @@ export async function deleteNotice(id: number | string) {
 // ================= EVENTS =================
 export async function fetchPublicEvents(): Promise<SchoolEvent[] | null> {
   try {
-    const res = await fetch(`${API_BASE}/events/public`);
+    const res = await fetch(`${API_BASE}/events/public`, { cache: 'no-store' });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -357,11 +357,18 @@ export async function updateAdminSettings(settings: Record<string, string>) {
 }
 
 // ================= FILE UPLOAD =================
-export async function uploadFile(file: File) {
+export function buildStudentUploadFolder(className?: string, fullName?: string, admissionNo?: string): string {
+  const safe = (v?: string, fb = 'General') =>
+    (v || '').trim().replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').replace(/\s+/g, ' ') || fb;
+  return `student_management/${safe(className, 'Unassigned')}/${safe(fullName, 'Student')}_${safe(admissionNo, 'Pending')}`;
+}
+
+export async function uploadFile(file: File, folder?: string) {
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${API_BASE}/upload/`, {
+  const query = folder ? `?folder=${encodeURIComponent(folder)}` : '';
+  const res = await fetch(`${API_BASE}/upload/${query}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${localStorage.getItem('admin_token')}`
@@ -374,5 +381,444 @@ export async function uploadFile(file: File) {
     throw new Error(err.detail || 'File upload failed');
   }
 
+  return await res.json();
+}
+
+// ================= STUDENT & FEE MANAGEMENT =================
+export interface StudentDocumentRecord {
+  id: string;
+  title: string;
+  doc_type: string;
+  url: string;
+  file_name: string;
+  uploaded_at: string;
+}
+
+export interface SiblingSummary {
+  id: number;
+  admission_no: string;
+  roll_no: string;
+  full_name: string;
+  class_name: string;
+  section: string;
+  tuition_fee?: number;
+  transport_fee?: number;
+  dress_fee?: number;
+  admission_fee?: number;
+  additional_charges?: number;
+  previous_year_debt?: number;
+  concession?: number;
+  annual_fee: number;
+  total_paid: number;
+  balance_due: number;
+}
+
+export interface StudentRecord {
+  id: number;
+  admission_no: string;
+  roll_no: string;
+  full_name: string;
+  class_name: string;
+  section: string;
+  father_name: string;
+  mother_name: string;
+  phone: string;
+  email: string;
+  address: string;
+  dob: string;
+  gender: string;
+  aadhaar_no: string;
+  father_phone: string;
+  mother_phone: string;
+  blood_group: string;
+  category: string;
+  previous_school: string;
+  documents: StudentDocumentRecord[];
+  photo_url: string;
+  annual_fee: number;
+  tuition_fee: number;
+  transport_fee: number;
+  dress_fee: number;
+  admission_fee: number;
+  additional_charges: number;
+  additional_charges_note: string;
+  previous_year_debt: number;
+  concession: number;
+  concession_note: string;
+  opening_paid: number;
+  fee_status: string;
+  uses_transport: boolean;
+  village_name: string;
+  is_new_admission: boolean;
+  status: string;
+  total_paid: number;
+  balance_due: number;
+  family_total_fee?: number;
+  family_total_paid?: number;
+  family_balance_due?: number;
+  siblings?: SiblingSummary[];
+  fee_payments: FeePaymentRecord[];
+}
+
+export interface FeePaymentRecord {
+  id: number;
+  receipt_no: string;
+  student_id: number;
+  amount_paid: number;
+  payment_mode: string;
+  fee_period: string;
+  payment_date: string;
+  remarks: string;
+  collected_by: string;
+}
+
+export async function fetchStudents(params?: { class_name?: string; section?: string; search?: string }): Promise<StudentRecord[]> {
+  const sp = new URLSearchParams();
+  if (params?.class_name && params.class_name !== 'All') sp.append('class_name', params.class_name);
+  if (params?.section && params.section !== 'All') sp.append('section', params.section);
+  if (params?.search) sp.append('search', params.search);
+  const res = await fetch(`${API_BASE}/students/?${sp.toString()}`, { headers: getAuthHeaders() });
+  if (!res.ok) throw new Error('Failed to load students');
+  return await res.json();
+}
+
+export async function fetchStudentClasses(): Promise<{ total: number; classes: { class_name: string; count: number }[] }> {
+  const res = await fetch(`${API_BASE}/students/classes`, { headers: getAuthHeaders() });
+  if (!res.ok) throw new Error('Failed to load classes');
+  return await res.json();
+}
+
+export async function lookupStudentsForFee(params: { class_name?: string; roll_no?: string; q?: string }): Promise<StudentRecord[]> {
+  const sp = new URLSearchParams();
+  if (params.class_name && params.class_name !== 'All') sp.append('class_name', params.class_name);
+  if (params.roll_no) sp.append('roll_no', params.roll_no);
+  if (params.q) sp.append('q', params.q);
+  const res = await fetch(`${API_BASE}/students/lookup?${sp.toString()}`, { headers: getAuthHeaders() });
+  if (!res.ok) throw new Error('Failed to lookup student');
+  return await res.json();
+}
+
+export async function createStudent(data: Partial<StudentRecord>): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to create student');
+  }
+  return await res.json();
+}
+
+export async function updateStudent(id: number, data: Partial<StudentRecord>): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to update student');
+  }
+  return await res.json();
+}
+
+export async function deleteStudent(id: number) {
+  const res = await fetch(`${API_BASE}/students/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders()
+  });
+  if (!res.ok) throw new Error('Failed to delete student');
+  return await res.json();
+}
+
+export async function importStudentsFile(file: File): Promise<{ created: number; updated: number; skipped: number; errors: string[] }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${API_BASE}/students/import`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${localStorage.getItem('admin_token')}` },
+    body: formData
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to import students');
+  }
+  return await res.json();
+}
+
+export async function updateStudentFeeStructure(
+  studentId: number,
+  payload: {
+    tuition_fee: number;
+    transport_fee: number;
+    dress_fee: number;
+    admission_fee: number;
+    additional_charges: number;
+    additional_charges_note?: string;
+    previous_year_debt: number;
+    concession: number;
+    concession_note?: string;
+    opening_paid: number;
+    fee_status: string;
+  }
+): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/${studentId}/fee-structure`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to save fee structure');
+  }
+  return await res.json();
+}
+
+export async function recordStudentFeePayment(
+  studentId: number,
+  payload: {
+    amount_paid: number;
+    payment_mode: string;
+    fee_period: string;
+    payment_date?: string;
+    remarks?: string;
+    concession?: number;
+    concession_note?: string;
+    apply_to_family?: boolean;
+  }
+): Promise<{ receipt: FeePaymentRecord; student: StudentRecord }> {
+  const res = await fetch(`${API_BASE}/students/${studentId}/fees`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to record fee payment');
+  }
+  return await res.json();
+}
+
+export async function fetchRecentFeePayments() {
+  const res = await fetch(`${API_BASE}/students/fees/recent`, { headers: getAuthHeaders() });
+  if (!res.ok) throw new Error('Failed to load recent fee payments');
+  return await res.json();
+}
+
+export interface FeeLedgerEntry {
+  id: number;
+  receipt_no: string;
+  payment_date: string;
+  student_id: number;
+  admission_no: string;
+  roll_no: string;
+  student_name: string;
+  class_name: string;
+  section: string;
+  father_name: string;
+  fee_period: string;
+  payment_mode: string;
+  amount_paid: number;
+  collected_by: string;
+  remarks: string;
+  student_details?: StudentRecord | null;
+}
+
+export interface FeeLedgerResponse {
+  summary: {
+    total_collected: number;
+    total_receipts: number;
+    cash_total: number;
+    upi_total: number;
+    bank_total: number;
+  };
+  entries: FeeLedgerEntry[];
+}
+
+export async function fetchFeeLedger(params: {
+  start_date?: string;
+  end_date?: string;
+  month?: string;
+  class_name?: string;
+  payment_mode?: string;
+}): Promise<FeeLedgerResponse> {
+  const sp = new URLSearchParams();
+  if (params.start_date) sp.append('start_date', params.start_date);
+  if (params.end_date) sp.append('end_date', params.end_date);
+  if (params.month) sp.append('month', params.month);
+  if (params.class_name && params.class_name !== 'All') sp.append('class_name', params.class_name);
+  if (params.payment_mode && params.payment_mode !== 'All') sp.append('payment_mode', params.payment_mode);
+
+  const res = await fetch(`${API_BASE}/students/fees/ledger?${sp.toString()}`, {
+    headers: getAuthHeaders()
+  });
+  if (!res.ok) throw new Error('Failed to load fee ledger');
+  return await res.json();
+}
+
+export interface ClassFeeMasterItem {
+  id?: number;
+  class_name: string;
+  monthly_fee: number;
+  admission_charge: number;
+  annual_months: number;
+}
+
+export interface TransportVillageItem {
+  id: number;
+  village_name: string;
+  monthly_fee: number;
+}
+
+export async function fetchFeeMaster(): Promise<{ classes: ClassFeeMasterItem[]; villages: TransportVillageItem[] }> {
+  const res = await fetch(`${API_BASE}/students/fee-master`, { headers: getAuthHeaders() });
+  if (!res.ok) throw new Error('Failed to load fee structure master');
+  return await res.json();
+}
+
+export async function saveClassFeeMaster(classes: ClassFeeMasterItem[], recalculateStudents = false) {
+  const res = await fetch(`${API_BASE}/students/fee-master/classes`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ classes, recalculate_students: recalculateStudents })
+  });
+  if (!res.ok) throw new Error('Failed to save class fee structure');
+  return await res.json();
+}
+
+export async function addTransportVillage(village_name: string, monthly_fee: number): Promise<TransportVillageItem> {
+  const res = await fetch(`${API_BASE}/students/fee-master/villages`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ village_name, monthly_fee })
+  });
+  if (!res.ok) throw new Error('Failed to add village');
+  return await res.json();
+}
+
+export async function deleteTransportVillage(id: number) {
+  const res = await fetch(`${API_BASE}/students/fee-master/villages/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders()
+  });
+  if (!res.ok) throw new Error('Failed to delete village');
+  return await res.json();
+}
+
+export async function bulkPromoteStudents(
+  studentIds: number[],
+  targetClass: string,
+  carryForwardDebt = true
+): Promise<{ promoted: number; target_class: string }> {
+  const res = await fetch(`${API_BASE}/students/bulk-promote`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      student_ids: studentIds,
+      target_class: targetClass,
+      carry_forward_debt: carryForwardDebt
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to promote students');
+  }
+  return await res.json();
+}
+
+export async function bulkDeleteStudents(studentIds: number[]): Promise<{ deleted: number }> {
+  const res = await fetch(`${API_BASE}/students/bulk-delete`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ student_ids: studentIds })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to delete selected students');
+  }
+  return await res.json();
+}
+
+export async function extractStudentDocument(file: File): Promise<{
+  filename: string;
+  original_name: string;
+  url: string;
+  extracted: {
+    full_name: string;
+    father_name: string;
+    mother_name: string;
+    dob: string;
+  };
+  raw_text_found: boolean;
+}> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${API_BASE}/students/extract-document`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${localStorage.getItem('admin_token')}` },
+    body: formData
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to extract document');
+  }
+  return await res.json();
+}
+
+export async function linkStudentSibling(
+  studentId: number,
+  payload: { class_name?: string; roll_no?: string; admission_no?: string }
+): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/${studentId}/siblings/link`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to link sibling');
+  }
+  return await res.json();
+}
+
+export async function unlinkStudentSibling(studentId: number, siblingId: number): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/${studentId}/siblings/${siblingId}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders()
+  });
+  if (!res.ok) throw new Error('Failed to unlink sibling');
+  return await res.json();
+}
+
+export async function fetchWhatsAppAutoConfig(): Promise<{ configured: boolean; provider: string }> {
+  const res = await fetch(`${API_BASE}/students/pending-notices/config`, {
+    headers: getAuthHeaders()
+  });
+  if (!res.ok) return { configured: false, provider: 'meta' };
+  return await res.json();
+}
+
+export async function sendPendingNoticesAuto(
+  studentIds: number[],
+  template: string
+): Promise<{
+  sent: number;
+  failed: number;
+  skipped: number;
+  sent_ids: number[];
+  failed_details: { id: number; name: string; error: string }[];
+  skipped_details: { id: number; name: string; reason: string }[];
+}> {
+  const res = await fetch(`${API_BASE}/students/pending-notices/send`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ student_ids: studentIds, template })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Backend WhatsApp auto-send failed');
+  }
   return await res.json();
 }

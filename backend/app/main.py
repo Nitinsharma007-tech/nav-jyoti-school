@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
+from app.core.storage import ensure_base_upload_folders
 from app.api.api import api_router
 from app.initial_data import init_db
 
@@ -33,8 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount Uploads directory
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+# Mount Uploads directory and pre-create organized school/student folders
+ensure_base_upload_folders()
 app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 # Include API Router

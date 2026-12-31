@@ -1,30 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { 
-  Users, 
-  Mail, 
-  GraduationCap, 
-  Bell, 
-  Calendar, 
-  Camera, 
-  Settings, 
-  LogOut, 
+import {
+  LayoutDashboard,
+  Building2,
+  UserCheck,
+  Bell,
+  Calendar,
+  Camera,
+  Users,
+  IndianRupee,
+  GraduationCap,
+  Mail,
+  LogOut,
   ExternalLink,
   CheckCircle2,
-  Clock,
-  Search,
-  Filter,
-  FileSpreadsheet,
-  Trash2,
-  Eye,
-  Plus,
-  Edit,
-  Save,
+  AlertCircle,
+  Menu,
   X,
-  FileText,
-  AlertCircle
+  Plus,
+  Trash2,
+  Upload,
+  ChevronRight,
+  ChevronDown,
+  Download,
+  FileBarChart2,
+  Contact,
+  Layers,
+  FolderKanban,
+  UserPlus,
+  MessageCircle
 } from 'lucide-react';
-import { 
+import { motion, AnimatePresence } from 'framer-motion';
+import {
   fetchContactEnquiries,
   updateContactEnquiry,
   deleteContactEnquiry,
@@ -44,14 +51,54 @@ import {
   createStaffMember,
   deleteStaffMember,
   fetchAdminSettings,
-  updateAdminSettings
+  fetchStudentClasses,
+  uploadFile,
+  getCurrentAdmin,
 } from '../../services/api';
-import { defaultSettings } from '../../data/defaultData';
+import { SchoolManagementPanel } from '../../components/admin/SchoolManagementPanel';
+import { StudentManagementPanel } from '../../components/admin/StudentManagementPanel';
+import { ReportManagementPanel } from '../../components/admin/ReportManagementPanel';
+import { FeeMasterPanel } from '../../components/admin/FeeMasterPanel';
+import { ClassManagementPanel } from '../../components/admin/ClassManagementPanel';
+import { PendingNoticesPanel } from '../../components/admin/PendingNoticesPanel';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
+
+type AdminTab =
+  | 'overview'
+  | 'school-profile'
+  | 'school-leadership'
+  | 'notices'
+  | 'events'
+  | 'gallery'
+  | 'staff'
+  | 'add-student'
+  | 'students-directory'
+  | 'students-profiles'
+  | 'class-management'
+  | 'fee-master'
+  | 'students-fees'
+  | 'pending-notices'
+  | 'reports'
+  | 'admission'
+  | 'contact';
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'overview' | 'admission' | 'contact' | 'notices' | 'events' | 'gallery' | 'staff' | 'settings'>('overview');
-  
+  const { settings } = useSchoolSettings();
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    'Dashboard': true,
+    'School Management': true,
+    'Student Management': true,
+    'Fees Management': true,
+    'Enquiries & Inbox': true,
+  });
+
+  const toggleGroup = (title: string) => {
+    setOpenGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
+
   // Data states
   const [contactEnquiries, setContactEnquiries] = useState<any[]>([]);
   const [admissionEnquiries, setAdmissionEnquiries] = useState<any[]>([]);
@@ -60,25 +107,18 @@ export const AdminDashboardPage: React.FC = () => {
   const [gallery, setGallery] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [settingsData, setSettingsData] = useState<Record<string, string>>({});
-  
+  const [studentTotal, setStudentTotal] = useState<number>(0);
+
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Search & filter states
-  const [contactSearch, setContactSearch] = useState('');
-  const [contactStatusFilter, setContactStatusFilter] = useState('All');
-  const [admissionSearch, setAdmissionSearch] = useState('');
-  const [admissionStatusFilter, setAdmissionStatusFilter] = useState('All');
-
-  // Modal / Detail state
-  const [viewAdmission, setViewAdmission] = useState<any | null>(null);
-  const [viewContact, setViewContact] = useState<any | null>(null);
+  // Modals
   const [newNoticeOpen, setNewNoticeOpen] = useState(false);
   const [newEventOpen, setNewEventOpen] = useState(false);
   const [newPhotoOpen, setNewPhotoOpen] = useState(false);
   const [newStaffOpen, setNewStaffOpen] = useState(false);
 
-  // Forms states
+  // Forms
   const [noticeForm, setNoticeForm] = useState({
     title: '',
     content: '',
@@ -95,7 +135,7 @@ export const AdminDashboardPage: React.FC = () => {
     time: '10:00 AM',
     location: 'School Main Campus',
     category: 'Celebration',
-    image_url: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
+    image_url: '/images/campus/campus-assembly.jpg',
     is_upcoming: true
   });
 
@@ -112,32 +152,27 @@ export const AdminDashboardPage: React.FC = () => {
     department: 'Languages Department',
     qualification: 'M.A., B.Ed.',
     experience: '8+ Years',
-    photo_url: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
+    photo_url: '',
     bio: ''
   });
 
-  // Check auth and load data
-  useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      navigate('/admin/login');
-      return;
-    }
+  const showNotification = useCallback((type: 'success' | 'error', message: string) => {
+    setFeedback({ type, message });
+    setTimeout(() => setFeedback(null), 4500);
+  }, []);
 
-    loadAllData();
-  }, [navigate]);
-
-  const loadAllData = async () => {
+  const loadAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cData, aData, nData, eData, gData, sData, setts] = await Promise.allSettled([
+      const [cData, aData, nData, eData, gData, sData, setts, stCls] = await Promise.allSettled([
         fetchContactEnquiries(),
         fetchAdmissionEnquiries(),
         fetchAdminNotices(),
         fetchAdminEvents(),
         fetchAdminGallery(),
         fetchAdminStaff(),
-        fetchAdminSettings()
+        fetchAdminSettings(),
+        fetchStudentClasses(),
       ]);
 
       if (cData.status === 'fulfilled') setContactEnquiries(cData.value || []);
@@ -147,17 +182,28 @@ export const AdminDashboardPage: React.FC = () => {
       if (gData.status === 'fulfilled') setGallery(gData.value || []);
       if (sData.status === 'fulfilled') setStaff(sData.value || []);
       if (setts.status === 'fulfilled') setSettingsData(setts.value || {});
-    } catch (err) {
-      console.error('Error loading admin records:', err);
+      if (stCls.status === 'fulfilled') setStudentTotal(stCls.value?.total || 0);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const showNotification = (type: 'success' | 'error', message: string) => {
-    setFeedback({ type, message });
-    setTimeout(() => setFeedback(null), 4500);
-  };
+  useEffect(() => {
+    const token = localStorage.getItem('admin_token');
+    if (!token || token === 'dev_token_sample') {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+      navigate('/admin/login');
+      return;
+    }
+    getCurrentAdmin()
+      .then(() => loadAllData())
+      .catch(() => {
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_user');
+        navigate('/admin/login');
+      });
+  }, [navigate, loadAllData]);
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
@@ -165,62 +211,40 @@ export const AdminDashboardPage: React.FC = () => {
     navigate('/admin/login');
   };
 
-  // CSV Export utility
   const exportToCSV = (data: any[], filename: string) => {
     if (!data || data.length === 0) {
       showNotification('error', 'No records found to export.');
       return;
     }
     const headers = Object.keys(data[0]).join(',');
-    const rows = data.map(obj => Object.values(obj).map(val => `"${val ?? ''}"`).join(','));
-    const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `${filename}_${Date.now()}.csv`);
+    const rows = data.map((obj) => Object.values(obj).map((val) => `"${val ?? ''}"`).join(','));
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', `${filename}_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // Actions for Notices
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await createNotice(noticeForm as any);
-      showNotification('success', 'Official notice posted successfully!');
+      showNotification('success', 'Official notice posted!');
       setNewNoticeOpen(false);
-      setNoticeForm({
-        title: '',
-        content: '',
-        category: 'General',
-        published_date: new Date().toISOString().split('T')[0],
-        is_pinned: false,
-        attachment_name: ''
-      });
+      setNoticeForm({ title: '', content: '', category: 'General', published_date: new Date().toISOString().split('T')[0], is_pinned: false, attachment_name: '' });
       loadAllData();
     } catch (err: any) {
       showNotification('error', err?.message || 'Failed to create notice');
     }
   };
 
-  const handleDeleteNotice = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this notice?')) return;
-    try {
-      await deleteNotice(id);
-      showNotification('success', 'Notice deleted successfully');
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete notice');
-    }
-  };
-
-  // Actions for Events
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await createEvent(eventForm as any);
-      showNotification('success', 'School event published successfully!');
+      showNotification('success', 'Event published!');
       setNewEventOpen(false);
       loadAllData();
     } catch (err: any) {
@@ -228,691 +252,445 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const handleDeleteEvent = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this event?')) return;
-    try {
-      await deleteEvent(id);
-      showNotification('success', 'Event deleted successfully');
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete event');
-    }
-  };
-
-  // Actions for Gallery
   const handleCreatePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!photoForm.image_url) {
-      showNotification('error', 'Please provide a valid image URL');
+      showNotification('error', 'Upload a photo or provide an image URL.');
       return;
     }
     try {
       await createGalleryItem(photoForm as any);
-      showNotification('success', 'Photograph added to campus gallery!');
+      showNotification('success', 'Photo added to campus gallery!');
       setNewPhotoOpen(false);
       setPhotoForm({ title: '', category: 'Campus', image_url: '', caption: '' });
       loadAllData();
     } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to upload photo');
+      showNotification('error', err?.message || 'Failed to add photo');
     }
   };
 
-  const handleDeletePhoto = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this gallery photo?')) return;
-    try {
-      await deleteGalleryItem(id);
-      showNotification('success', 'Photo removed successfully');
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete image');
-    }
-  };
-
-  // Actions for Staff
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createStaffMember(staffForm);
-      showNotification('success', 'Faculty profile saved successfully!');
+      await createStaffMember(staffForm as any);
+      showNotification('success', 'Faculty member added!');
       setNewStaffOpen(false);
+      setStaffForm({ name: '', designation: '', department: 'Languages Department', qualification: 'M.A., B.Ed.', experience: '8+ Years', photo_url: '', bio: '' });
       loadAllData();
     } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to save staff member');
+      showNotification('error', err?.message || 'Failed to add staff member');
     }
   };
 
-  const handleDeleteStaff = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this faculty member?')) return;
-    try {
-      await deleteStaffMember(id);
-      showNotification('success', 'Staff profile deleted');
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete staff member');
-    }
+  const navGroups: { title: string; items: { id: AdminTab; label: string; icon: React.FC<{ className?: string }>; badge?: number }[] }[] = [
+    {
+      title: 'Dashboard',
+      items: [
+        { id: 'overview' as AdminTab, label: 'Command Overview', icon: LayoutDashboard },
+      ],
+    },
+    {
+      title: 'School Management',
+      items: [
+        { id: 'school-profile' as AdminTab, label: 'School Profile & Hero', icon: Building2 },
+        { id: 'school-leadership' as AdminTab, label: 'Principal & Director', icon: UserCheck },
+        { id: 'notices' as AdminTab, label: 'Notices & Circulars', icon: Bell },
+        { id: 'events' as AdminTab, label: 'Events & Activities', icon: Calendar },
+        { id: 'gallery' as AdminTab, label: 'Campus Gallery', icon: Camera },
+        { id: 'staff' as AdminTab, label: 'Faculty & Staff', icon: Users },
+      ],
+    },
+    {
+      title: 'Student Management',
+      items: [
+        { id: 'add-student' as AdminTab, label: 'Add New Student', icon: UserPlus },
+        { id: 'students-directory' as AdminTab, label: 'Class-Wise Students', icon: Users },
+        { id: 'students-profiles' as AdminTab, label: 'Profile Management', icon: Contact },
+        { id: 'class-management' as AdminTab, label: 'Class Management', icon: FolderKanban },
+      ],
+    },
+    {
+      title: 'Fees Management',
+      items: [
+        { id: 'fee-master' as AdminTab, label: 'Fee Structure Master', icon: Layers },
+        { id: 'students-fees' as AdminTab, label: 'Fee Collection & Receipt', icon: IndianRupee },
+        { id: 'pending-notices' as AdminTab, label: 'Pending Notices', icon: MessageCircle },
+        { id: 'reports' as AdminTab, label: 'Report Management', icon: FileBarChart2 },
+      ],
+    },
+    {
+      title: 'Enquiries & Inbox',
+      items: [
+        { id: 'admission' as AdminTab, label: 'Admission Enquiries', icon: GraduationCap, badge: admissionEnquiries.length },
+        { id: 'contact' as AdminTab, label: 'Contact Messages', icon: Mail, badge: contactEnquiries.length },
+      ],
+    },
+  ];
+
+  const selectTab = (id: AdminTab) => {
+    setActiveTab(id);
+    setSidebarOpen(false);
   };
-
-  // Actions for Enquiries Status Update
-  const handleUpdateAdmissionStatus = async (id: number, status: string, notes?: string) => {
-    try {
-      await updateAdmissionEnquiry(id, status, notes);
-      showNotification('success', `Application status updated to '${status}'`);
-      if (viewAdmission && viewAdmission.id === id) {
-        setViewAdmission({ ...viewAdmission, status, internal_notes: notes });
-      }
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to update application');
-    }
-  };
-
-  const handleDeleteAdmission = async (id: number) => {
-    if (!window.confirm('Permanently delete this admission record?')) return;
-    try {
-      await deleteAdmissionEnquiry(id);
-      showNotification('success', 'Admission enquiry deleted');
-      setViewAdmission(null);
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete record');
-    }
-  };
-
-  const handleUpdateContactStatus = async (id: number, status: string, notes?: string) => {
-    try {
-      await updateContactEnquiry(id, status, notes);
-      showNotification('success', `Message status updated to '${status}'`);
-      if (viewContact && viewContact.id === id) {
-        setViewContact({ ...viewContact, status, internal_notes: notes });
-      }
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to update message status');
-    }
-  };
-
-  const handleDeleteContact = async (id: number) => {
-    if (!window.confirm('Permanently delete this contact message?')) return;
-    try {
-      await deleteContactEnquiry(id);
-      showNotification('success', 'Contact message deleted');
-      setViewContact(null);
-      loadAllData();
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to delete message');
-    }
-  };
-
-  // Actions for Settings
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await updateAdminSettings(settingsData);
-      showNotification('success', 'Website settings updated successfully!');
-    } catch (err: any) {
-      showNotification('error', err?.message || 'Failed to save settings');
-    }
-  };
-
-  // Filtered Enquiries
-  const filteredAdmissions = admissionEnquiries.filter((a) => {
-    const matchStatus = admissionStatusFilter === 'All' || a.status === admissionStatusFilter;
-    const s = admissionSearch.toLowerCase();
-    const matchSearch = !s || 
-      (a.student_name && a.student_name.toLowerCase().includes(s)) ||
-      (a.parent_name && a.parent_name.toLowerCase().includes(s)) ||
-      (a.reference_id && a.reference_id.toLowerCase().includes(s)) ||
-      (a.phone && a.phone.includes(s));
-    return matchStatus && matchSearch;
-  });
-
-  const filteredContacts = contactEnquiries.filter((c) => {
-    const matchStatus = contactStatusFilter === 'All' || c.status === contactStatusFilter;
-    const s = contactSearch.toLowerCase();
-    const matchSearch = !s ||
-      (c.name && c.name.toLowerCase().includes(s)) ||
-      (c.reference_id && c.reference_id.toLowerCase().includes(s)) ||
-      (c.email && c.email.toLowerCase().includes(s)) ||
-      (c.phone && c.phone.includes(s));
-    return matchStatus && matchSearch;
-  });
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col font-sans">
-      
-      {/* Top Admin Header */}
-      <header className="bg-school-navy text-white px-6 py-4 shadow-md flex justify-between items-center border-b-2 border-school-gold sticky top-0 z-40">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-white p-0.5 overflow-hidden border-2 border-school-gold flex-shrink-0 shadow-xs">
-            <img src="/logo.png" alt="Nav Jyoti Official Logo" className="w-full h-full object-contain" />
+    <div className="min-h-screen bg-slate-100/80 flex">
+      {/* Mobile Sidebar Backdrop */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-school-navy-dark text-white flex flex-col border-r border-white/10 transition-transform duration-300 print:hidden ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Brand Header (Logo kept as-is) */}
+        <div className="p-5 border-b border-white/10 flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-full overflow-hidden bg-white p-0.5 border-2 border-school-gold flex-shrink-0">
+              <img src="/logo.png" alt="Nav Jyoti Logo" className="w-full h-full object-contain" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-serif font-bold text-sm text-white truncate">{settings.school_name}</div>
+              <div className="text-[10px] uppercase tracking-wider text-school-gold font-semibold">Staff Command Portal</div>
+            </div>
           </div>
-          <div>
-            <h1 className="font-serif font-bold text-base sm:text-lg leading-tight text-white">
-              Nav Jyoti Sr. Sec. School
-            </h1>
-            <p className="text-[11px] text-school-gold uppercase tracking-wider font-semibold">
-              Administrative Command Center • Samalkha, Karnal
-            </p>
-          </div>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 rounded-lg hover:bg-white/10">
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
+        {/* Navigation Groups (Collapsible Slide-Down Accordions) */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
+          {navGroups.map((group) => {
+            const isExpanded = openGroups[group.title] ?? true;
+            return (
+              <div key={group.title} className="rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.title)}
+                  className="w-full flex items-center justify-between px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-school-gold transition-colors cursor-pointer"
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isExpanded ? 'rotate-0' : '-rotate-90'}`} />
+                </button>
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2, ease: 'easeInOut' }}
+                      className="space-y-1 overflow-hidden pb-1"
+                    >
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            onClick={() => selectTab(item.id)}
+                            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-r from-school-gold to-school-gold-light text-school-navy shadow-md'
+                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <span className="flex items-center gap-3">
+                              <Icon className={`w-4 h-4 ${active ? 'text-school-navy' : 'text-school-gold'}`} />
+                              <span>{item.label}</span>
+                            </span>
+                            {typeof item.badge === 'number' && item.badge > 0 && (
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                active ? 'bg-school-navy text-white' : 'bg-white/15 text-school-gold'
+                              }`}>
+                                {item.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Actions */}
+        <div className="p-4 border-t border-white/10 space-y-2">
           <Link
             to="/"
             target="_blank"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-white transition-colors border border-white/20"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-colors"
           >
-            <span>Live School Website</span>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3.5 h-3.5 text-school-gold" />
+            <span>View Live Website</span>
           </Link>
-
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-medium transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-semibold transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* Floating Notification Alert */}
-      {feedback && (
-        <div className="fixed top-20 right-6 z-50 animate-in slide-in-from-top duration-300">
-          <div className={`p-4 rounded-xl shadow-xl border flex items-center gap-3 text-xs sm:text-sm font-medium ${
-            feedback.type === 'success' 
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-900' 
-              : 'bg-rose-50 border-rose-300 text-rose-900'
-          }`}>
-            {feedback.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 h-16 flex items-center justify-between print:hidden">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-slate-100 text-school-navy hover:bg-slate-200 cursor-pointer"
+              aria-label="Open Navigation"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="font-serif text-lg sm:text-xl font-bold text-school-navy leading-tight">
+                {navGroups.flatMap((g) => g.items).find((i) => i.id === activeTab)?.label || 'Staff Portal'}
+              </h1>
+              <p className="text-[11px] text-slate-500 hidden sm:block">
+                Academic Session {settings.academic_year} • Samalkha, Karnal
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {loading && (
+              <span className="text-xs text-school-blue font-medium animate-pulse">Syncing...</span>
             )}
-            <span>{feedback.message}</span>
+            <Link
+              to="/"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-school-navy text-xs font-semibold transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Public Site</span>
+            </Link>
           </div>
-        </div>
-      )}
+        </header>
 
-      {/* Main Container */}
-      <div className="flex-1 flex flex-col md:flex-row">
-        
-        {/* Sidebar Navigation */}
-        <aside className="w-full md:w-64 bg-white border-r border-slate-200 p-4 space-y-1.5 flex-shrink-0">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'overview' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Settings className="w-4 h-4 text-school-gold" />
-            <span>Overview</span>
-          </button>
+        {/* Feedback Toast */}
+        <AnimatePresence>
+          {feedback && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              className="fixed top-20 right-4 sm:right-8 z-50 max-w-md print:hidden"
+            >
+              <div className={`px-4 py-3 rounded-xl shadow-xl border flex items-center gap-2.5 text-xs font-semibold ${
+                feedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
+              }`}>
+                {feedback.type === 'success'
+                  ? <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  : <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />}
+                <span>{feedback.message}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-          <button
-            onClick={() => setActiveTab('admission')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'admission' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <GraduationCap className="w-4 h-4 text-school-gold" />
-              <span>Admissions</span>
-            </div>
-            <span className="bg-school-gold text-school-navy px-2 py-0.5 rounded-full text-[10px] font-bold">
-              {admissionEnquiries.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('contact')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'contact' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Mail className="w-4 h-4 text-school-gold" />
-              <span>Contact Messages</span>
-            </div>
-            <span className="bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
-              {contactEnquiries.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('notices')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'notices' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Bell className="w-4 h-4 text-school-gold" />
-              <span>Notices & Circulars</span>
-            </div>
-            <span className="text-[11px] font-bold text-slate-400">{notices.length}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('events')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'events' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Calendar className="w-4 h-4 text-school-gold" />
-              <span>Events & Activities</span>
-            </div>
-            <span className="text-[11px] font-bold text-slate-400">{events.length}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('gallery')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'gallery' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Camera className="w-4 h-4 text-school-gold" />
-              <span>Campus Gallery</span>
-            </div>
-            <span className="text-[11px] font-bold text-slate-400">{gallery.length}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('staff')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'staff' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Users className="w-4 h-4 text-school-gold" />
-              <span>Staff Management</span>
-            </div>
-            <span className="text-[11px] font-bold text-slate-400">{staff.length}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
-              activeTab === 'settings' ? 'bg-school-navy text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Settings className="w-4 h-4 text-school-gold" />
-            <span>School Settings</span>
-          </button>
-
-          <div className="pt-6 mt-6 border-t border-slate-200">
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-500">
-              <p className="font-bold text-school-navy">Connected Database:</p>
-              <p className="text-emerald-700 font-medium">PostgreSQL / SQLite Live</p>
-              <p className="mt-1">Admin: <code className="text-school-navy">admin</code></p>
-            </div>
-          </div>
-        </aside>
-
-        {/* Content Area */}
-        <main className="flex-1 p-6 sm:p-8 overflow-y-auto">
-          
-          {/* TAB 1: OVERVIEW */}
+        {/* Active Panel Content */}
+        <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'overview' && (
-            <div className="space-y-8">
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <div>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-school-navy">
-                    Executive Overview
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Real-time operational indicators for Nav Jyoti Sr. Sec. School.
-                  </p>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-8"
+            >
+              {/* KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                <div onClick={() => setActiveTab('students-directory')} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all cursor-pointer">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-11 h-11 rounded-xl bg-blue-50 text-school-blue flex items-center justify-center"><Users className="w-5 h-5" /></div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                  <div className="text-3xl font-bold text-school-navy">{studentTotal}</div>
+                  <div className="text-xs font-semibold text-slate-500 mt-1">Enrolled Students</div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={loadAllData}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                  >
-                    Refresh Records
-                  </button>
-                </div>
-              </div>
-
-              {/* 4 Summary Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div 
-                  onClick={() => setActiveTab('admission')}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-card transition-all cursor-pointer flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Admission Enquiries</span>
-                    <p className="text-3xl font-bold text-school-navy mt-1">{admissionEnquiries.length}</p>
-                    <span className="text-[11px] text-emerald-600 font-semibold">Session 2026-27 Active</span>
+                <div onClick={() => setActiveTab('students-fees')} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all cursor-pointer">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-11 h-11 rounded-xl bg-amber-50 text-school-gold-dark flex items-center justify-center"><IndianRupee className="w-5 h-5" /></div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
-                  <div className="w-12 h-12 rounded-xl bg-amber-50 text-school-gold-dark flex items-center justify-center">
-                    <GraduationCap className="w-6 h-6" />
-                  </div>
+                  <div className="text-lg font-bold text-school-navy">Fee Counter</div>
+                  <div className="text-xs font-semibold text-slate-500 mt-1">Collect Fees & Digital Receipts</div>
                 </div>
 
-                <div 
-                  onClick={() => setActiveTab('contact')}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-card transition-all cursor-pointer flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Contact Messages</span>
-                    <p className="text-3xl font-bold text-school-navy mt-1">{contactEnquiries.length}</p>
-                    <span className="text-[11px] text-school-blue font-semibold">Incoming Communications</span>
+                <div onClick={() => setActiveTab('admission')} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all cursor-pointer">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-11 h-11 rounded-xl bg-emerald-50 text-school-emerald flex items-center justify-center"><GraduationCap className="w-5 h-5" /></div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-school-blue flex items-center justify-center">
-                    <Mail className="w-6 h-6" />
-                  </div>
+                  <div className="text-3xl font-bold text-school-navy">{admissionEnquiries.length}</div>
+                  <div className="text-xs font-semibold text-slate-500 mt-1">Admission Enquiries</div>
                 </div>
 
-                <div 
-                  onClick={() => setActiveTab('notices')}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-card transition-all cursor-pointer flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Published Circulars</span>
-                    <p className="text-3xl font-bold text-school-navy mt-1">{notices.length}</p>
-                    <span className="text-[11px] text-emerald-600 font-semibold">Online Circulars</span>
+                <div onClick={() => setActiveTab('school-leadership')} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all cursor-pointer">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-11 h-11 rounded-xl bg-school-navy text-school-gold flex items-center justify-center"><Building2 className="w-5 h-5" /></div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
                   </div>
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <Bell className="w-6 h-6" />
-                  </div>
-                </div>
-
-                <div 
-                  onClick={() => setActiveTab('gallery')}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-card transition-all cursor-pointer flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Gallery Photographs</span>
-                    <p className="text-3xl font-bold text-school-navy mt-1">{gallery.length}</p>
-                    <span className="text-[11px] text-slate-500 font-semibold">Approved Photos</span>
-                  </div>
-                  <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                    <Camera className="w-6 h-6" />
-                  </div>
+                  <div className="text-lg font-bold text-school-navy">School Management</div>
+                  <div className="text-xs font-semibold text-slate-500 mt-1">Edit Website, Principal & Director</div>
                 </div>
               </div>
 
-              {/* Recent Enquiries Two-column overview */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                
-                {/* Recent Admissions */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-4">
-                      <h3 className="font-serif font-bold text-lg text-school-navy">Recent Admission Applications</h3>
-                      <button
-                        onClick={() => setActiveTab('admission')}
-                        className="text-xs text-school-blue font-semibold hover:underline"
-                      >
-                        View All
-                      </button>
-                    </div>
-
-                    {admissionEnquiries.length > 0 ? (
-                      <div className="divide-y divide-slate-100">
-                        {admissionEnquiries.slice(0, 4).map((enq, idx) => (
-                          <div key={idx} className="py-3 flex items-center justify-between text-xs">
-                            <div>
-                              <p className="font-bold text-school-navy">{enq.student_name}</p>
-                              <p className="text-slate-500 text-[11px]">Class: {enq.class_applying_for} • Parent: {enq.parent_name}</p>
-                            </div>
-                            <div className="text-right">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                                {enq.status || 'Pending'}
-                              </span>
-                              <p className="font-mono text-[10px] text-slate-400 mt-0.5">{enq.reference_id}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400 py-6 text-center">No admission applications received yet.</p>
-                    )}
+              {/* Quick Launch Cards */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+                  <h2 className="font-serif text-xl font-bold text-school-navy">School Management Quick Actions</h2>
+                  <p className="text-xs text-slate-500">Update live website content, leadership photos, notices, events, and gallery.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button onClick={() => setActiveTab('school-profile')} className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <Building2 className="w-5 h-5 text-school-blue mb-2" />
+                      <div className="text-xs font-bold text-school-navy">School Profile & Hero</div>
+                    </button>
+                    <button onClick={() => setActiveTab('school-leadership')} className="p-4 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <UserCheck className="w-5 h-5 text-school-gold-dark mb-2" />
+                      <div className="text-xs font-bold text-school-navy">Principal & Director</div>
+                    </button>
+                    <button onClick={() => setActiveTab('gallery')} className="p-4 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <Camera className="w-5 h-5 text-school-emerald mb-2" />
+                      <div className="text-xs font-bold text-school-navy">Campus Gallery ({gallery.length})</div>
+                    </button>
+                    <button onClick={() => setActiveTab('notices')} className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <Bell className="w-5 h-5 text-school-blue mb-2" />
+                      <div className="text-xs font-bold text-school-navy">Notices ({notices.length})</div>
+                    </button>
                   </div>
                 </div>
 
-                {/* Recent Contact Messages */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-4">
-                      <h3 className="font-serif font-bold text-lg text-school-navy">Recent Contact Messages</h3>
-                      <button
-                        onClick={() => setActiveTab('contact')}
-                        className="text-xs text-school-blue font-semibold hover:underline"
-                      >
-                        View All
-                      </button>
-                    </div>
-
-                    {contactEnquiries.length > 0 ? (
-                      <div className="divide-y divide-slate-100">
-                        {contactEnquiries.slice(0, 4).map((enq, idx) => (
-                          <div key={idx} className="py-3 flex items-center justify-between text-xs">
-                            <div>
-                              <p className="font-bold text-school-navy">{enq.name}</p>
-                              <p className="text-slate-500 text-[11px] truncate max-w-xs">{enq.subject}: {enq.message}</p>
-                            </div>
-                            <div className="text-right">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-school-blue border border-blue-200">
-                                {enq.status || 'Pending'}
-                              </span>
-                              <p className="font-mono text-[10px] text-slate-400 mt-0.5">{enq.reference_id}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400 py-6 text-center">No contact enquiries received yet.</p>
-                    )}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+                  <h2 className="font-serif text-xl font-bold text-school-navy">Student Management Quick Actions</h2>
+                  <p className="text-xs text-slate-500">Import class rosters from Excel/CSV, manage student profiles & photos, and issue digital fee receipts.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button onClick={() => setActiveTab('students-directory')} className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <Users className="w-5 h-5 text-school-blue mb-2" />
+                      <div className="text-xs font-bold text-school-navy">Class Directory & Import</div>
+                    </button>
+                    <button onClick={() => setActiveTab('students-fees')} className="p-4 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 text-left transition-colors cursor-pointer">
+                      <IndianRupee className="w-5 h-5 text-school-gold-dark mb-2" />
+                      <div className="text-xs font-bold text-school-navy">Fee & Receipts</div>
+                    </button>
                   </div>
                 </div>
-
               </div>
-            </div>
+            </motion.div>
           )}
 
-          {/* TAB 2: ADMISSION ENQUIRIES */}
-          {activeTab === 'admission' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">Admission Enquiries Management</h2>
-                  <p className="text-xs text-slate-500">Track and review student applications, update status, and add internal notes.</p>
-                </div>
-
-                <button
-                  onClick={() => exportToCSV(filteredAdmissions, 'NavJyoti_Admissions')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer self-start sm:self-auto shadow-xs"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span>Export to CSV</span>
-                </button>
-              </div>
-
-              {/* Filters */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
-                <div className="relative flex-1 w-full">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={admissionSearch}
-                    onChange={(e) => setAdmissionSearch(e.target.value)}
-                    placeholder="Search by student name, parent name, phone, or reference..."
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-1 focus:ring-school-blue"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <Filter className="w-4 h-4 text-slate-400" />
-                  <select
-                    value={admissionStatusFilter}
-                    onChange={(e) => setAdmissionStatusFilter(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none bg-white"
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Under Review">Under Review</option>
-                    <option value="Interview Scheduled">Interview Scheduled</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Waitlisted">Waitlisted</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Table */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold">
-                    <tr>
-                      <th className="p-4">Reference</th>
-                      <th className="p-4">Student Name</th>
-                      <th className="p-4">Class</th>
-                      <th className="p-4">Parent Details</th>
-                      <th className="p-4">DOB</th>
-                      <th className="p-4">Status</th>
-                      <th className="p-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredAdmissions.map((enq) => (
-                      <tr key={enq.id || enq.reference_id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-4 font-mono font-bold text-school-blue">{enq.reference_id}</td>
-                        <td className="p-4 font-bold text-school-navy">{enq.student_name}</td>
-                        <td className="p-4"><span className="bg-blue-50 text-school-blue px-2 py-0.5 rounded font-medium">{enq.class_applying_for}</span></td>
-                        <td className="p-4">
-                          <p className="font-medium text-slate-700">{enq.parent_name}</p>
-                          <p className="text-slate-400">{enq.phone} • {enq.email}</p>
-                        </td>
-                        <td className="p-4 text-slate-600">{enq.dob}</td>
-                        <td className="p-4">
-                          <span className={`px-2.5 py-1 rounded font-semibold text-[11px] border ${
-                            enq.status === 'Approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                            enq.status === 'Interview Scheduled' ? 'bg-blue-50 text-blue-800 border-blue-200' :
-                            'bg-amber-50 text-amber-800 border-amber-200'
-                          }`}>
-                            {enq.status || 'Pending'}
-                          </span>
-                        </td>
-                        <td className="p-4 text-right space-x-2">
-                          <button
-                            onClick={() => setViewAdmission(enq)}
-                            className="px-2.5 py-1 bg-school-navy hover:bg-school-blue text-white rounded font-medium transition-colors cursor-pointer"
-                          >
-                            Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          {activeTab === 'school-profile' && (
+            <SchoolManagementPanel
+              mode="profile"
+              settingsData={settingsData}
+              onSettingsChange={setSettingsData}
+              onFeedback={showNotification}
+            />
           )}
 
-          {/* TAB 3: CONTACT MESSAGES */}
-          {activeTab === 'contact' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">Contact & Visitor Enquiries</h2>
-                  <p className="text-xs text-slate-500">Messages received through the official contact forms.</p>
-                </div>
-
-                <button
-                  onClick={() => exportToCSV(filteredContacts, 'NavJyoti_Contact_Messages')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer self-start sm:self-auto shadow-xs"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span>Export to CSV</span>
-                </button>
-              </div>
-
-              {/* Table */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold">
-                    <tr>
-                      <th className="p-4">Ref</th>
-                      <th className="p-4">Visitor Name</th>
-                      <th className="p-4">Subject</th>
-                      <th className="p-4">Message</th>
-                      <th className="p-4">Contact</th>
-                      <th className="p-4">Status</th>
-                      <th className="p-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredContacts.map((enq) => (
-                      <tr key={enq.id || enq.reference_id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-4 font-mono font-bold text-school-blue">{enq.reference_id}</td>
-                        <td className="p-4 font-bold text-school-navy">{enq.name}</td>
-                        <td className="p-4 font-medium text-slate-700">{enq.subject}</td>
-                        <td className="p-4 text-slate-600 max-w-xs truncate">{enq.message}</td>
-                        <td className="p-4 text-slate-500">{enq.phone}<br/>{enq.email}</td>
-                        <td className="p-4">
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                            {enq.status || 'Received'}
-                          </span>
-                        </td>
-                        <td className="p-4 text-right">
-                          <button
-                            onClick={() => setViewContact(enq)}
-                            className="px-2.5 py-1 bg-school-navy hover:bg-school-blue text-white rounded font-medium transition-colors cursor-pointer"
-                          >
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          {activeTab === 'school-leadership' && (
+            <SchoolManagementPanel
+              mode="leadership"
+              settingsData={settingsData}
+              onSettingsChange={setSettingsData}
+              onFeedback={showNotification}
+            />
           )}
 
-          {/* TAB 4: NOTICES */}
+          {activeTab === 'add-student' && (
+            <StudentManagementPanel mode="add" onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'students-directory' && (
+            <StudentManagementPanel mode="directory" onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'students-profiles' && (
+            <StudentManagementPanel mode="profiles" onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'class-management' && (
+            <ClassManagementPanel onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'fee-master' && (
+            <FeeMasterPanel onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'students-fees' && (
+            <StudentManagementPanel mode="fees" onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'pending-notices' && (
+            <PendingNoticesPanel onFeedback={showNotification} />
+          )}
+
+          {activeTab === 'reports' && (
+            <ReportManagementPanel onFeedback={showNotification} />
+          )}
+
+          {/* Notices Tab */}
           {activeTab === 'notices' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">School Notices & Circulars</h2>
-                  <p className="text-xs text-slate-500">Publish, schedule, edit, or archive official notices on the school website.</p>
-                </div>
-
-                <button
-                  onClick={() => setNewNoticeOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4 text-school-gold" />
-                  <span>Post New Notice</span>
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">Notices & Circulars</h2>
+                <button onClick={() => setNewNoticeOpen(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4 text-school-gold" /> New Notice
                 </button>
               </div>
-
-              {/* Notices List */}
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {notices.map((n) => (
-                  <div key={n.id} className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-blue-50 text-school-blue">
-                          {n.category}
-                        </span>
-                        <span className="text-xs text-slate-400">{n.published_date}</span>
-                        {n.is_pinned && <span className="text-xs text-rose-600 font-medium">• Pinned</span>}
-                      </div>
-                      <h4 className="font-serif font-bold text-base text-school-navy">{n.title}</h4>
-                      <p className="text-xs text-slate-500 line-clamp-1">{n.content}</p>
+                  <div key={n.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex justify-between gap-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-school-blue bg-blue-50 px-2 py-0.5 rounded">{n.category}</span>
+                      <h3 className="font-bold text-school-navy text-sm mt-1">{n.title}</h3>
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">{n.content}</p>
                     </div>
+                    <button onClick={() => deleteNotice(n.id).then(loadAllData)} className="p-2 h-fit rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button
-                        onClick={() => handleDeleteNotice(n.id)}
-                        className="p-1.5 rounded text-rose-600 hover:bg-rose-50 transition-colors"
-                        title="Delete Notice"
-                      >
+          {/* Events Tab */}
+          {activeTab === 'events' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">School Events</h2>
+                <button onClick={() => setNewEventOpen(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4 text-school-gold" /> New Event
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {events.map((evt) => (
+                  <div key={evt.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                    <img src={evt.image_url} alt={evt.title} className="w-full h-36 object-cover" />
+                    <div className="p-4 flex justify-between items-start gap-2">
+                      <div>
+                        <div className="text-[11px] font-bold text-school-blue">{evt.date}</div>
+                        <h3 className="font-bold text-sm text-school-navy">{evt.title}</h3>
+                      </div>
+                      <button onClick={() => deleteEvent(evt.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -922,49 +700,27 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 5: EVENTS */}
-          {activeTab === 'events' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">Campus Events Management</h2>
-                  <p className="text-xs text-slate-500">Schedule celebrations, sports tournaments, and academic exhibitions.</p>
-                </div>
-
-                <button
-                  onClick={() => setNewEventOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4 text-school-gold" />
-                  <span>Create Event</span>
+          {/* Gallery Tab */}
+          {activeTab === 'gallery' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">Campus Gallery</h2>
+                <button onClick={() => setNewPhotoOpen(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4 text-school-gold" /> Add Photo
                 </button>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {events.map((evt) => (
-                  <div key={evt.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between">
-                    <div className="h-40 overflow-hidden bg-slate-100 relative">
-                      <img src={evt.image_url} alt={evt.title} className="w-full h-full object-cover" />
-                      <span className="absolute top-2 left-2 bg-school-navy text-school-gold px-2 py-0.5 rounded text-[10px] font-bold uppercase">
-                        {evt.category}
-                      </span>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                      <div>
-                        <span className="text-xs text-school-blue font-bold">{evt.date}</span>
-                        <h4 className="font-serif font-bold text-base text-school-navy mt-1">{evt.title}</h4>
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{evt.description}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+                {gallery.map((g) => (
+                  <div key={g.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                    <img src={g.image_url} alt={g.title} className="w-full h-44 object-cover" />
+                    <div className="p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase text-school-blue">{g.category}</span>
+                        <h3 className="font-bold text-sm text-school-navy truncate">{g.title}</h3>
                       </div>
-
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
-                        <span className="text-xs text-slate-400">{evt.location}</span>
-                        <button
-                          onClick={() => handleDeleteEvent(evt.id)}
-                          className="text-xs text-rose-600 hover:underline font-semibold"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                      <button onClick={() => deleteGalleryItem(g.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -972,37 +728,28 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 6: GALLERY */}
-          {activeTab === 'gallery' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">Campus Gallery Management</h2>
-                  <p className="text-xs text-slate-500">Add or manage school-approved photographs across campus categories.</p>
-                </div>
-
-                <button
-                  onClick={() => setNewPhotoOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4 text-school-gold" />
-                  <span>Add Photograph</span>
+          {/* Staff Tab */}
+          {activeTab === 'staff' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">Faculty & Staff Profiles</h2>
+                <button onClick={() => setNewStaffOpen(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4 text-school-gold" /> Add Faculty
                 </button>
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {gallery.map((img) => (
-                  <div key={img.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden relative group">
-                    <img src={img.image_url} alt={img.title} className="w-full h-36 object-cover" />
-                    <div className="p-2.5">
-                      <span className="text-[10px] font-bold text-school-gold-dark uppercase">{img.category}</span>
-                      <p className="font-medium text-xs text-school-navy truncate">{img.title}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {staff.map((st) => (
+                  <div key={st.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <img src={st.photo_url || '/logo.png'} alt={st.name} className="w-12 h-12 rounded-xl object-cover border border-school-gold" />
+                      <div>
+                        <h3 className="font-bold text-sm text-school-navy">{st.name}</h3>
+                        <p className="text-xs text-school-blue font-medium">{st.designation}</p>
+                        <p className="text-[11px] text-slate-500">{st.department}</p>
+                      </div>
                     </div>
-                    <button
-                      onClick={() => handleDeletePhoto(img.id)}
-                      className="absolute top-2 right-2 p-1 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
+                    <button onClick={() => deleteStaffMember(st.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 ))}
@@ -1010,42 +757,37 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 7: STAFF */}
-          {activeTab === 'staff' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-school-navy">Faculty & Staff Management</h2>
-                  <p className="text-xs text-slate-500">Manage teaching faculty credentials, designations, and department assignments.</p>
-                </div>
-
-                <button
-                  onClick={() => setNewStaffOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4 text-school-gold" />
-                  <span>Add Faculty Member</span>
+          {/* Admission Enquiries Tab */}
+          {activeTab === 'admission' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">Admission Enquiries ({admissionEnquiries.length})</h2>
+                <button onClick={() => exportToCSV(admissionEnquiries, 'admission_enquiries')} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-school-navy cursor-pointer">
+                  <Download className="w-4 h-4" /> Export CSV
                 </button>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {staff.map((st) => (
-                  <div key={st.id} className="bg-white rounded-xl border border-slate-200 p-5 flex items-start gap-4">
-                    <img src={st.photo_url} alt={st.name} className="w-16 h-16 rounded-xl object-cover border border-slate-200 flex-shrink-0" />
-                    <div className="flex-1">
-                      <h4 className="font-serif font-bold text-base text-school-navy">{st.name}</h4>
-                      <p className="text-xs font-semibold text-school-blue">{st.designation}</p>
-                      <p className="text-[11px] text-slate-500">{st.department}</p>
-                      <p className="text-[11px] text-slate-400 mt-1">{st.qualification}</p>
-
-                      <div className="mt-3 pt-2 border-t border-slate-100 flex justify-end">
-                        <button
-                          onClick={() => handleDeleteStaff(st.id)}
-                          className="text-xs text-rose-600 hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </div>
+              <div className="space-y-3">
+                {admissionEnquiries.map((a) => (
+                  <div key={a.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-school-blue">{a.reference_id} • {a.class_applying_for}</div>
+                      <div className="font-bold text-school-navy">{a.student_name} (Parent: {a.parent_name})</div>
+                      <div className="text-xs text-slate-500">{a.phone} • {a.email}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={a.status || 'Pending'}
+                        onChange={(e) => updateAdmissionEnquiry(a.id, e.target.value).then(loadAllData)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                      >
+                        <option>Pending</option>
+                        <option>Under Review</option>
+                        <option>Interview Scheduled</option>
+                        <option>Approved</option>
+                      </select>
+                      <button onClick={() => deleteAdmissionEnquiry(a.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1053,645 +795,128 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 8: SETTINGS */}
-          {activeTab === 'settings' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="font-serif text-2xl font-bold text-school-navy">Website & Institutional Settings</h2>
-                <p className="text-xs text-slate-500">Configure official school details, contact coordinates, and leadership information.</p>
+          {/* Contact Messages Tab */}
+          {activeTab === 'contact' && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-bold text-school-navy">Contact Messages ({contactEnquiries.length})</h2>
+                <button onClick={() => exportToCSV(contactEnquiries, 'contact_messages')} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-school-navy cursor-pointer">
+                  <Download className="w-4 h-4" /> Export CSV
+                </button>
               </div>
-
-              <form onSubmit={handleSaveSettings} className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Official School Name</label>
-                    <input
-                      type="text"
-                      value={settingsData.school_name ?? defaultSettings.school_name}
-                      onChange={(e) => setSettingsData({ ...settingsData, school_name: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
+              <div className="space-y-3">
+                {contactEnquiries.map((c) => (
+                  <div key={c.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-school-blue">{c.reference_id} • {c.subject}</div>
+                      <div className="font-bold text-school-navy">{c.name} ({c.phone})</div>
+                      <p className="text-xs text-slate-600 mt-1">{c.message}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={c.status || 'Pending'}
+                        onChange={(e) => updateContactEnquiry(c.id, e.target.value).then(loadAllData)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                      >
+                        <option>Pending</option>
+                        <option>Responded</option>
+                        <option>Resolved</option>
+                      </select>
+                      <button onClick={() => deleteContactEnquiry(c.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Official School Email</label>
-                    <input
-                      type="email"
-                      value={settingsData.email ?? defaultSettings.email}
-                      onChange={(e) => setSettingsData({ ...settingsData, email: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Location</label>
-                    <input
-                      type="text"
-                      value={settingsData.location ?? defaultSettings.location}
-                      onChange={(e) => setSettingsData({ ...settingsData, location: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Academic Session</label>
-                    <input
-                      type="text"
-                      value={settingsData.academic_year ?? defaultSettings.academic_year}
-                      onChange={(e) => setSettingsData({ ...settingsData, academic_year: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Director's Name</label>
-                    <input
-                      type="text"
-                      value={settingsData.director_name ?? 'Mr. Pawan Kumar'}
-                      onChange={(e) => setSettingsData({ ...settingsData, director_name: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Principal's Name</label>
-                    <input
-                      type="text"
-                      value={settingsData.principal_name ?? 'Mrs. Sulekha Sharma'}
-                      onChange={(e) => setSettingsData({ ...settingsData, principal_name: e.target.value })}
-                      className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-1.5">Campus Address</label>
-                  <textarea
-                    rows={2}
-                    value={settingsData.address ?? defaultSettings.address}
-                    onChange={(e) => setSettingsData({ ...settingsData, address: e.target.value })}
-                    className="w-full px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium focus:ring-1 focus:ring-school-blue"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-md"
-                  >
-                    <Save className="w-4 h-4 text-school-gold" />
-                    <span>Save Website Settings</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-        </main>
-      </div>
-
-      {/* MODAL 1: ADMISSION DETAIL & STATUS REVIEW */}
-      {viewAdmission && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start pb-3 border-b border-slate-200">
-              <div>
-                <span className="text-[10px] font-mono font-bold text-school-blue bg-blue-50 px-2 py-0.5 rounded">
-                  Ref: {viewAdmission.reference_id}
-                </span>
-                <h3 className="font-serif font-bold text-xl text-school-navy mt-1">
-                  {viewAdmission.student_name}
-                </h3>
-                <p className="text-xs text-slate-500">Applying for {viewAdmission.class_applying_for}</p>
-              </div>
-              <button onClick={() => setViewAdmission(null)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Parent Name</span>
-                <span className="font-bold text-slate-700">{viewAdmission.parent_name}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Student DOB</span>
-                <span className="font-bold text-slate-700">{viewAdmission.dob}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Phone Number</span>
-                <span className="font-bold text-slate-700">{viewAdmission.phone}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Email Address</span>
-                <span className="font-bold text-slate-700 break-all">{viewAdmission.email}</span>
-              </div>
-            </div>
-
-            {viewAdmission.previous_school && (
-              <div className="p-3 bg-slate-50 rounded-lg text-xs">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Previous School</span>
-                <span className="text-slate-700">{viewAdmission.previous_school}</span>
-              </div>
-            )}
-
-            {viewAdmission.message && (
-              <div className="p-3 bg-slate-50 rounded-lg text-xs">
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Parent Note / Requirements</span>
-                <span className="text-slate-700">{viewAdmission.message}</span>
-              </div>
-            )}
-
-            {/* Status Update Options */}
-            <div className="pt-3 border-t border-slate-200">
-              <label className="block text-xs font-bold text-school-navy uppercase tracking-wider mb-2">
-                Update Application Status
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {['Pending', 'Under Review', 'Interview Scheduled', 'Approved', 'Waitlisted'].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => handleUpdateAdmissionStatus(viewAdmission.id, st, viewAdmission.internal_notes)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      viewAdmission.status === st
-                        ? 'bg-school-navy text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {st}
-                  </button>
                 ))}
               </div>
             </div>
+          )}
+        </main>
+      </div>
 
-            <div className="pt-2 flex justify-between items-center">
-              <button
-                onClick={() => handleDeleteAdmission(viewAdmission.id)}
-                className="text-xs text-rose-600 hover:underline font-bold"
-              >
-                Delete Application
-              </button>
-              <button
-                onClick={() => setViewAdmission(null)}
-                className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: CONTACT DETAIL REVIEW */}
-      {viewContact && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex justify-between items-start pb-3 border-b border-slate-200">
-              <div>
-                <span className="text-[10px] font-mono font-bold text-school-blue bg-blue-50 px-2 py-0.5 rounded">
-                  Ref: {viewContact.reference_id}
-                </span>
-                <h3 className="font-serif font-bold text-xl text-school-navy mt-1">
-                  {viewContact.name}
-                </h3>
-                <p className="text-xs text-slate-500">{viewContact.subject}</p>
-              </div>
-              <button onClick={() => setViewContact(null)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-4 bg-slate-50 rounded-lg text-xs space-y-2">
-              <p><strong>Phone:</strong> {viewContact.phone}</p>
-              <p><strong>Email:</strong> {viewContact.email}</p>
-              <p className="text-slate-700 pt-2 border-t border-slate-200 leading-relaxed whitespace-pre-line">
-                {viewContact.message}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                onClick={() => handleUpdateContactStatus(viewContact.id, 'Contacted')}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 cursor-pointer"
-              >
-                Mark as Contacted
-              </button>
-              <button
-                onClick={() => handleUpdateContactStatus(viewContact.id, 'Resolved')}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-300 hover:bg-blue-100 cursor-pointer"
-              >
-                Mark as Resolved
-              </button>
-            </div>
-
-            <div className="pt-2 flex justify-between items-center border-t border-slate-100">
-              <button
-                onClick={() => handleDeleteContact(viewContact.id)}
-                className="text-xs text-rose-600 hover:underline font-bold"
-              >
-                Delete Message
-              </button>
-              <button
-                onClick={() => setViewContact(null)}
-                className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: CREATE NOTICE */}
+      {/* Simple Modals for Notice, Event, Photo, Staff */}
       {newNoticeOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-              <h3 className="font-serif font-bold text-xl text-school-navy">Create School Notice</h3>
-              <button onClick={() => setNewNoticeOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateNotice} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="font-serif text-xl font-bold text-school-navy">Post Official Notice</h3>
+            <input required placeholder="Notice Title" value={noticeForm.title} onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <select value={noticeForm.category} onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <option>General</option><option>Admission</option><option>Academic</option><option>Event</option><option>Examination</option>
+            </select>
+            <textarea required rows={4} placeholder="Notice details..." value={noticeForm.content} onChange={(e) => setNoticeForm({ ...noticeForm, content: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewNoticeOpen(false)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">Publish</button>
             </div>
-
-            <form onSubmit={handleCreateNotice} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Notice Title</label>
-                <input
-                  type="text"
-                  required
-                  value={noticeForm.title}
-                  onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
-                  placeholder="e.g. Schedule of Term Examination"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Category</label>
-                  <select
-                    value={noticeForm.category}
-                    onChange={(e) => setNoticeForm({ ...noticeForm, category: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none bg-white"
-                  >
-                    <option value="Academic">Academic</option>
-                    <option value="Admission">Admission</option>
-                    <option value="Event">Event</option>
-                    <option value="Examination">Examination</option>
-                    <option value="General">General</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Published Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={noticeForm.published_date}
-                    onChange={(e) => setNoticeForm({ ...noticeForm, published_date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Notice Content</label>
-                <textarea
-                  required
-                  rows={4}
-                  value={noticeForm.content}
-                  onChange={(e) => setNoticeForm({ ...noticeForm, content: e.target.value })}
-                  placeholder="Official circular text..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none resize-y"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Attachment File Name (Optional)</label>
-                <input
-                  type="text"
-                  value={noticeForm.attachment_name}
-                  onChange={(e) => setNoticeForm({ ...noticeForm, attachment_name: e.target.value })}
-                  placeholder="e.g. Circular_Nov_2026.pdf"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="pin"
-                  checked={noticeForm.is_pinned}
-                  onChange={(e) => setNoticeForm({ ...noticeForm, is_pinned: e.target.checked })}
-                />
-                <label htmlFor="pin" className="font-semibold text-slate-700">Pin to top of notices</label>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewNoticeOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white font-bold uppercase tracking-wider"
-                >
-                  Publish Notice
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
       )}
 
-      {/* MODAL 4: CREATE EVENT */}
       {newEventOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-              <h3 className="font-serif font-bold text-xl text-school-navy">Schedule New Event</h3>
-              <button onClick={() => setNewEventOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateEvent} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="font-serif text-xl font-bold text-school-navy">Add School Event</h3>
+            <input required placeholder="Event Title" value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <input required placeholder="Date (e.g. January 26, 2027)" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <textarea required rows={3} placeholder="Event description..." value={eventForm.description} onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewEventOpen(false)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">Publish</button>
             </div>
-
-            <form onSubmit={handleCreateEvent} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Event Title</label>
-                <input
-                  type="text"
-                  required
-                  value={eventForm.title}
-                  onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
-                  placeholder="e.g. Annual Sports Tournament"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Date</label>
-                  <input
-                    type="text"
-                    required
-                    value={eventForm.date}
-                    onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
-                    placeholder="e.g. December 22, 2026"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Category</label>
-                  <select
-                    value={eventForm.category}
-                    onChange={(e) => setEventForm({ ...eventForm, category: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none bg-white"
-                  >
-                    <option value="Celebration">Celebration</option>
-                    <option value="Cultural">Cultural</option>
-                    <option value="Sports">Sports</option>
-                    <option value="Academic">Academic</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Location</label>
-                <input
-                  type="text"
-                  value={eventForm.location}
-                  onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
-                  placeholder="e.g. School Sports Ground"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Description</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={eventForm.description}
-                  onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
-                  placeholder="Event details..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none resize-y"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Event Image URL</label>
-                <input
-                  type="url"
-                  required
-                  value={eventForm.image_url}
-                  onChange={(e) => setEventForm({ ...eventForm, image_url: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewEventOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white font-bold uppercase tracking-wider"
-                >
-                  Save Event
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
       )}
 
-      {/* MODAL 5: ADD PHOTO */}
       {newPhotoOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-              <h3 className="font-serif font-bold text-xl text-school-navy">Add Gallery Photo</h3>
-              <button onClick={() => setNewPhotoOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={handleCreatePhoto} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="font-serif text-xl font-bold text-school-navy">Add Campus Photo</h3>
+            <input required placeholder="Photo Title" value={photoForm.title} onChange={(e) => setPhotoForm({ ...photoForm, title: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <select value={photoForm.category} onChange={(e) => setPhotoForm({ ...photoForm, category: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <option>Campus</option><option>Academics</option><option>Sports</option><option>Cultural</option>
+            </select>
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 text-xs font-semibold cursor-pointer">
+              <Upload className="w-4 h-4" /> Upload Image File
+              <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const res = await uploadFile(file, 'school_management/gallery');
+                  setPhotoForm((p) => ({ ...p, image_url: res.url }));
+                }
+              }} />
+            </label>
+            <input placeholder="Or paste Image URL" value={photoForm.image_url} onChange={(e) => setPhotoForm({ ...photoForm, image_url: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewPhotoOpen(false)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">Save Photo</button>
             </div>
-
-            <form onSubmit={handleCreatePhoto} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Photo Title</label>
-                <input
-                  type="text"
-                  required
-                  value={photoForm.title}
-                  onChange={(e) => setPhotoForm({ ...photoForm, title: e.target.value })}
-                  placeholder="e.g. Science Laboratory Session"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Category</label>
-                <select
-                  value={photoForm.category}
-                  onChange={(e) => setPhotoForm({ ...photoForm, category: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none bg-white"
-                >
-                  <option value="Campus">Campus</option>
-                  <option value="Academics">Academics</option>
-                  <option value="Sports">Sports</option>
-                  <option value="Cultural">Cultural</option>
-                  <option value="Functions">Functions</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Image URL</label>
-                <input
-                  type="url"
-                  required
-                  value={photoForm.image_url}
-                  onChange={(e) => setPhotoForm({ ...photoForm, image_url: e.target.value })}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Caption (Optional)</label>
-                <input
-                  type="text"
-                  value={photoForm.caption}
-                  onChange={(e) => setPhotoForm({ ...photoForm, caption: e.target.value })}
-                  placeholder="Brief photo description..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewPhotoOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white font-bold uppercase tracking-wider"
-                >
-                  Add Photo
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
       )}
 
-      {/* MODAL 6: ADD STAFF */}
       {newStaffOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-              <h3 className="font-serif font-bold text-xl text-school-navy">Add Faculty Profile</h3>
-              <button onClick={() => setNewStaffOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateStaff} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="font-serif text-xl font-bold text-school-navy">Add Faculty Member</h3>
+            <input required placeholder="Full Name" value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <input required placeholder="Designation (e.g. PGT Physics)" value={staffForm.designation} onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 text-xs font-semibold cursor-pointer">
+              <Upload className="w-4 h-4" /> Upload Photo
+              <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const res = await uploadFile(file, 'school_management/staff');
+                  setStaffForm((p) => ({ ...p, photo_url: res.url }));
+                }
+              }} />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNewStaffOpen(false)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-school-navy text-white text-xs font-semibold cursor-pointer">Add Faculty</button>
             </div>
-
-            <form onSubmit={handleCreateStaff} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Faculty Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.name}
-                    onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                    placeholder="e.g. Dr. Anil Verma"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Designation</label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.designation}
-                    onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })}
-                    placeholder="e.g. Senior PGT Physics"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Department</label>
-                  <select
-                    value={staffForm.department}
-                    onChange={(e) => setStaffForm({ ...staffForm, department: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none bg-white"
-                  >
-                    <option value="Languages Department">Languages Department</option>
-                    <option value="Science & Math">Science & Math</option>
-                    <option value="Social Sciences & Commerce">Social Sciences & Commerce</option>
-                    <option value="IT & Physical Education">IT & Physical Education</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Qualification</label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.qualification}
-                    onChange={(e) => setStaffForm({ ...staffForm, qualification: e.target.value })}
-                    placeholder="e.g. M.Sc., B.Ed."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-school-navy uppercase tracking-wider mb-1">Photo URL</label>
-                <input
-                  type="url"
-                  value={staffForm.photo_url}
-                  onChange={(e) => setStaffForm({ ...staffForm, photo_url: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewStaffOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-school-navy hover:bg-school-blue text-white font-bold uppercase tracking-wider"
-                >
-                  Save Profile
-                </button>
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
       )}
-
     </div>
   );
 };

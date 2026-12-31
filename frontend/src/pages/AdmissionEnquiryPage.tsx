@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
-import { defaultSettings } from '../data/defaultData';
+import { useSchoolSettings } from '../context/SchoolSettingsContext';
 import { GraduationCap, Send, CheckCircle2, AlertCircle, FileCheck, Phone, Mail, Clock } from 'lucide-react';
 import { submitAdmissionEnquiry } from '../services/api';
 
 export const AdmissionEnquiryPage: React.FC = () => {
+  const { settings } = useSchoolSettings();
   const [formData, setFormData] = useState({
     parent_name: '',
     student_name: '',
@@ -89,7 +90,7 @@ export const AdmissionEnquiryPage: React.FC = () => {
     <div>
       <PageBanner
         title="Online Admission Enquiry"
-        subtitle={`Session ${defaultSettings.academic_year} Enrolment Applications for Nav Jyoti Sr. Sec. School, Samalkha.`}
+        subtitle={`Session ${settings.academic_year} Enrolment Applications for Nav Jyoti Sr. Sec. School, Samalkha.`}
         breadcrumbs={[
           { label: 'Admissions', path: '/admissions/procedure' },
           { label: 'Online Enquiry' }
@@ -300,8 +301,8 @@ export const AdmissionEnquiryPage: React.FC = () => {
                     <Mail className="w-4 h-4 text-school-gold mt-1 flex-shrink-0" />
                     <div>
                       <span className="text-slate-400 text-xs block">Official Email</span>
-                      <a href={`mailto:${defaultSettings.email}`} className="font-medium hover:text-school-gold break-all">
-                        {defaultSettings.email}
+                      <a href={`mailto:${settings.email}`} className="font-medium hover:text-school-gold break-all">
+                        {settings.email}
                       </a>
                     </div>
                   </div>
@@ -310,7 +311,7 @@ export const AdmissionEnquiryPage: React.FC = () => {
                     <Clock className="w-4 h-4 text-school-gold mt-1 flex-shrink-0" />
                     <div>
                       <span className="text-slate-400 text-xs block">Office Hours</span>
-                      <span className="text-slate-200">{defaultSettings.office_hours}</span>
+                      <span className="text-slate-200">{settings.office_hours}</span>
                     </div>
                   </div>
                 </div>

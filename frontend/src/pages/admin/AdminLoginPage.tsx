@@ -31,23 +31,11 @@ export const AdminLoginPage: React.FC = () => {
         localStorage.setItem('admin_user', JSON.stringify(data.user || { username, role: 'admin' }));
         navigate('/admin/dashboard');
       } else {
-        // Fallback for Phase 1 development demonstration if backend server isn't running yet
-        if (username === 'admin' && password === 'admin123') {
-          localStorage.setItem('admin_token', 'dev_token_sample');
-          localStorage.setItem('admin_user', JSON.stringify({ username: 'admin', role: 'Super Administrator', email: defaultSettings.email }));
-          navigate('/admin/dashboard');
-        } else {
-          setError('Invalid administrator credentials. Please check your username and password.');
-        }
+        const errData = await res.json().catch(() => ({}));
+        setError(errData.detail || 'Invalid administrator credentials. Please check your username and password.');
       }
-    } catch (err) {
-      if (username === 'admin' && password === 'admin123') {
-        localStorage.setItem('admin_token', 'dev_token_sample');
-        localStorage.setItem('admin_user', JSON.stringify({ username: 'admin', role: 'Super Administrator', email: defaultSettings.email }));
-        navigate('/admin/dashboard');
-      } else {
-        setError('Connection error or invalid credentials. Default dev account is admin / admin123.');
-      }
+    } catch {
+      setError('Cannot connect to the backend server (port 8000). Please start the backend and try again.');
     } finally {
       setLoading(false);
     }

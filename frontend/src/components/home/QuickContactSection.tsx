@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Mail, MapPin, Phone, Clock, Send, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
-import { defaultSettings } from '../../data/defaultData';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 import { submitContactEnquiry } from '../../services/api';
 
 export const QuickContactSection: React.FC = () => {
+  const { settings } = useSchoolSettings();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -70,9 +71,9 @@ export const QuickContactSection: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="font-bold text-sm text-school-navy uppercase tracking-wider">Campus Address</h4>
-                  <p className="text-sm text-school-slate mt-1 leading-relaxed">{defaultSettings.address}</p>
+                  <p className="text-sm text-school-slate mt-1 leading-relaxed">{settings.address}</p>
                   <a
-                    href="https://maps.google.com/?q=Samalkha+Karnal+Haryana"
+                    href="https://maps.app.goo.gl/sQjM6oKK8M1iAgr17"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs text-school-blue font-semibold mt-2 hover:underline"
@@ -90,10 +91,10 @@ export const QuickContactSection: React.FC = () => {
                 <div>
                   <h4 className="font-bold text-sm text-school-navy uppercase tracking-wider">Official Email</h4>
                   <a 
-                    href={`mailto:${defaultSettings.email}`}
+                    href={`mailto:${settings.email}`}
                     className="text-sm text-school-slate hover:text-school-blue mt-1 block font-medium break-all"
                   >
-                    {defaultSettings.email}
+                    {settings.email}
                   </a>
                   <p className="text-xs text-slate-500 mt-0.5">Replies typically within 24 business hours</p>
                 </div>
@@ -105,7 +106,7 @@ export const QuickContactSection: React.FC = () => {
                 </div>
                 <div>
                   <h4 className="font-bold text-sm text-school-navy uppercase tracking-wider">Office Hours</h4>
-                  <p className="text-sm text-school-slate mt-1">{defaultSettings.office_hours}</p>
+                  <p className="text-sm text-school-slate mt-1">{settings.office_hours}</p>
                 </div>
               </div>
 
@@ -115,7 +116,7 @@ export const QuickContactSection: React.FC = () => {
             <div className="rounded-2xl overflow-hidden shadow-xs border border-slate-200 h-64 sm:h-72 bg-slate-100">
               <iframe
                 title="School Location Map"
-                src={defaultSettings.google_map_embed_url}
+                src={settings.google_map_embed_url}
                 width="100%"
                 height="100%"
                 style={{ border: 0 }}

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
-import { defaultSettings } from '../data/defaultData';
+import { useSchoolSettings } from '../context/SchoolSettingsContext';
 import { Mail, MapPin, Phone, Clock, Send, CheckCircle2, AlertCircle, ExternalLink, MessageCircle } from 'lucide-react';
 import { submitContactEnquiry } from '../services/api';
 
 export const ContactPage: React.FC = () => {
+  const { settings } = useSchoolSettings();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -66,11 +67,11 @@ export const ContactPage: React.FC = () => {
                 </div>
                 <h3 className="font-serif font-bold text-xl text-school-navy mb-2">Campus Address</h3>
                 <p className="text-sm text-school-slate-light leading-relaxed">
-                  {defaultSettings.address}
+                  {settings.address}
                 </p>
               </div>
               <a
-                href="https://maps.google.com/?q=Samalkha+Karnal+Haryana"
+                href="https://maps.app.goo.gl/sQjM6oKK8M1iAgr17"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-6 inline-flex items-center gap-1.5 text-xs font-bold text-school-blue hover:text-school-navy uppercase tracking-wider"
@@ -90,14 +91,14 @@ export const ContactPage: React.FC = () => {
                   For administrative enquiries, admission correspondence, and institutional queries:
                 </p>
                 <a
-                  href={`mailto:${defaultSettings.email}`}
+                  href={`mailto:${settings.email}`}
                   className="font-bold text-school-blue text-sm hover:underline block mt-2 break-all"
                 >
-                  {defaultSettings.email}
+                  {settings.email}
                 </a>
               </div>
               <a
-                href={`mailto:${defaultSettings.email}`}
+                href={`mailto:${settings.email}`}
                 className="mt-6 inline-flex items-center gap-1.5 text-xs font-bold text-school-blue hover:text-school-navy uppercase tracking-wider"
               >
                 <span>Compose Mail</span>
@@ -112,7 +113,7 @@ export const ContactPage: React.FC = () => {
                 </div>
                 <h3 className="font-serif font-bold text-xl text-school-navy mb-2">Office Timings</h3>
                 <p className="text-sm text-school-slate-light leading-relaxed">
-                  {defaultSettings.office_hours}
+                  {settings.office_hours}
                 </p>
                 <p className="text-xs text-amber-700 bg-amber-50 px-3 py-1 rounded border border-amber-200 inline-block mt-3">
                   Visitor registration required at reception
@@ -260,7 +261,7 @@ export const ContactPage: React.FC = () => {
                 <div className="flex-1 rounded-xl overflow-hidden min-h-[350px]">
                   <iframe
                     title="School Interactive Map"
-                    src={defaultSettings.google_map_embed_url}
+                    src={settings.google_map_embed_url}
                     width="100%"
                     height="100%"
                     style={{ border: 0 }}

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
 import { defaultGallery } from '../data/defaultData';
+import { fetchPublicGallery } from '../services/api';
 import { GalleryItem } from '../types';
 import { Camera, Eye, Info, Sparkles } from 'lucide-react';
 import { Lightbox } from '../components/common/Lightbox';
@@ -8,12 +9,19 @@ import { Lightbox } from '../components/common/Lightbox';
 export const GalleryPage: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(defaultGallery);
+
+  useEffect(() => {
+    fetchPublicGallery().then((data) => {
+      if (data !== null) setGalleryItems(data);
+    });
+  }, []);
 
   const categories = ['All', 'Campus', 'Academics', 'Sports', 'Cultural'];
 
   const filteredItems = activeCategory === 'All'
-    ? defaultGallery
-    : defaultGallery.filter((item) => item.category === activeCategory);
+    ? galleryItems
+    : galleryItems.filter((item) => item.category === activeCategory);
 
   return (
     <div>

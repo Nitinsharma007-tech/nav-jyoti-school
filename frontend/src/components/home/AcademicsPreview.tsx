@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check } from 'lucide-react';
 import { academicStages } from '../../data/defaultData';
+import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitives';
 
 export const AcademicsPreview: React.FC = () => {
   return (
@@ -9,7 +10,7 @@ export const AcademicsPreview: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+        <FadeInReveal direction="up" className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-school-blue text-xs font-semibold uppercase tracking-wider mb-3">
               <BookOpen className="w-3.5 h-3.5 text-school-blue" />
@@ -25,19 +26,19 @@ export const AcademicsPreview: React.FC = () => {
 
           <Link
             to="/academics"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-colors self-start md:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-lg bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-sm hover:shadow-md self-start md:self-auto"
           >
             <span>Full Academic Overview</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
+        </FadeInReveal>
 
         {/* 4 Stage Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {academicStages.map((stage) => (
+            <StaggerItem key={stage.id}>
             <div
-              key={stage.id}
-              className="bg-white rounded-xl shadow-xs hover:shadow-card-hover border border-slate-200/80 p-6 flex flex-col justify-between transition-all duration-300"
+              className="h-full bg-white rounded-2xl shadow-card hover:shadow-card-hover hover:-translate-y-1 border border-slate-200/80 hover:border-school-gold/50 p-6 flex flex-col justify-between transition-all duration-300"
             >
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-1 rounded-sm inline-block mb-3">
@@ -77,8 +78,9 @@ export const AcademicsPreview: React.FC = () => {
                 </Link>
               </div>
             </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
 
       </div>
     </section>

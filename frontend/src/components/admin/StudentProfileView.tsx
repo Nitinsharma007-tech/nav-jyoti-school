@@ -1,0 +1,791 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ArrowLeft,
+  Save,
+  Upload,
+  Camera,
+  FileText,
+  Trash2,
+  ExternalLink,
+  User,
+  Phone,
+  MapPin,
+  CreditCard,
+  CheckCircle2,
+  Users,
+  Plus,
+  IndianRupee,
+  Lock
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  StudentRecord,
+  StudentDocumentRecord,
+  ClassFeeMasterItem,
+  TransportVillageItem,
+  fetchFeeMaster,
+  fetchStudents,
+  updateStudent,
+  uploadFile,
+  buildStudentUploadFolder,
+  linkStudentSibling,
+  unlinkStudentSibling,
+} from '../../services/api';
+
+interface StudentProfileViewProps {
+  student: StudentRecord;
+  availableClasses: string[];
+  onBack: () => void;
+  onUpdated: (updated: StudentRecord) => void;
+  onFeedback: (type: 'success' | 'error', message: string) => void;
+}
+
+const ADMISSION_ELIGIBLE_CLASSES = new Set(['Nursery', 'Class I', 'Class VI', 'Class IX', 'Class XI']);
+
+const DOC_TYPES = [
+  'Aadhaar Card',
+  'Birth Certificate',
+  'Transfer Certificate (TC / SLC)',
+  'Previous Marksheet',
+  'Caste / Residence Certificate',
+  'Passport Photo / ID',
+  'Other Document',
+];
+
+export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
+  student,
+  availableClasses,
+  onBack,
+  onUpdated,
+  onFeedback,
+}) => {
+  const [classMaster, setClassMaster] = useState<ClassFeeMasterItem[]>([]);
+  const [villages, setVillages] = useState<TransportVillageItem[]>([]);
+
+  const [form, setForm] = useState({
+    admission_no: student.admission_no || '',
+    roll_no: student.roll_no || '',
+    full_name: student.full_name || '',
+    class_name: student.class_name || 'Class X',
+    section: student.section || 'A',
+    dob: student.dob || '',
+    gender: student.gender || 'Male',
+    blood_group: student.blood_group || '',
+    category: student.category || '',
+    aadhaar_no: student.aadhaar_no || '',
+    previous_school: student.previous_school || '',
+    father_name: student.father_name || '',
+    father_phone: student.father_phone || '',
+    mother_name: student.mother_name || '',
+    mother_phone: student.mother_phone || '',
+    phone: student.phone || '',
+    email: student.email || '',
+    address: student.address || '',
+    photo_url: student.photo_url || '',
+    uses_transport: Boolean(student.uses_transport),
+    village_name: student.village_name || '',
+    is_new_admission: Boolean(student.is_new_admission),
+    monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / 12) : 0),
+    monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / 12) : 0),
+    concession: String(student.concession ?? 0),
+    status: student.status || 'Active',
+  });
+
+  useEffect(() => {
+    fetchFeeMaster()
+      .then((m) => {
+        setClassMaster(m.classes);
+        setVillages(m.villages);
+        const clsRule = m.classes.find((c) => c.class_name === student.class_name);
+        const months = clsRule?.annual_months ?? 12;
+        setForm((prev) => ({
+          ...prev,
+          monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / months) : (clsRule?.monthly_fee ?? 0)),
+          monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / months) : 0),
+        }));
+      })
+      .catch(() => {});
+  }, [student]);
+
+  const [documents, setDocuments] = useState<StudentDocumentRecord[]>(student.documents || []);
+  const isIdentityLocked = documents.length > 0;
+  const [sibClass, setSibClass] = useState(student.class_name || 'Class X');
+  const [sibClassStudents, setSibClassStudents] = useState<StudentRecord[]>([]);
+  const [selectedSibId, setSelectedSibId] = useState<string>('');
+  const [linkingSib, setLinkingSib] = useState(false);
+
+  useEffect(() => {
+    fetchStudents({ class_name: sibClass })
+      .then((list) => {
+        const filtered = list.filter(
+          (s) => s.id !== student.id && !(student.siblings || []).some((sb) => sb.id === s.id)
+        );
+        setSibClassStudents(filtered);
+        setSelectedSibId(filtered[0] ? String(filtered[0].id) : '');
+      })
+      .catch(() => setSibClassStudents([]));
+  }, [sibClass, student.id, student.siblings]);
+  const [docType, setDocType] = useState(DOC_TYPES[0]);
+  const [docTitle, setDocTitle] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const handlePhotoUpload = async (file?: File) => {
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const folder = buildStudentUploadFolder(form.class_name || student.class_name, form.full_name || student.full_name, form.admission_no || student.admission_no);
+      const res = await uploadFile(file, folder);
+      setForm((prev) => ({ ...prev, photo_url: res.url }));
+      onFeedback('success', 'Student photo uploaded! Click Save Profile to store it.');
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Photo upload failed.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleDocumentUpload = async (file?: File) => {
+    if (!file) return;
+    setUploadingDoc(true);
+    try {
+      const folder = buildStudentUploadFolder(form.class_name || student.class_name, form.full_name || student.full_name, form.admission_no || student.admission_no);
+      const res = await uploadFile(file, folder);
+      const newDoc: StudentDocumentRecord = {
+        id: `doc-${Date.now()}`,
+        title: docTitle.trim() || docType,
+        doc_type: docType,
+        url: res.url,
+        file_name: res.original_name || file.name,
+        uploaded_at: new Date().toISOString().split('T')[0],
+      };
+      const updatedDocs = [newDoc, ...documents];
+      setDocuments(updatedDocs);
+      setDocTitle('');
+      // Save immediately to student record so document isn't lost
+      const saved = await updateStudent(student.id, { documents: updatedDocs });
+      onUpdated(saved);
+      onFeedback('success', `${newDoc.title} uploaded and saved to student profile!`);
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Document upload failed.');
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleRemoveDocument = async (docId: string) => {
+    const updatedDocs = documents.filter((d) => d.id !== docId);
+    setDocuments(updatedDocs);
+    try {
+      const saved = await updateStudent(student.id, { documents: updatedDocs });
+      onUpdated(saved);
+      onFeedback('success', 'Document removed from profile.');
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Failed to remove document.');
+    }
+  };
+
+  const activeClsRule = classMaster.find((c) => c.class_name === form.class_name);
+  const activeMonths = activeClsRule?.annual_months ?? 12;
+  const isAdmissionEligible = ADMISSION_ELIGIBLE_CLASSES.has(form.class_name);
+  const fixedAdmissionFee = (form.is_new_admission && isAdmissionEligible)
+    ? (activeClsRule?.admission_charge ?? 0)
+    : 0;
+  const computedProfileTotalFee = Math.max(
+    0,
+    (parseFloat(form.monthly_tuition) || 0) * activeMonths +
+      (form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0) +
+      fixedAdmissionFee +
+      (student.dress_fee || 0) +
+      (student.additional_charges || 0) +
+      (student.previous_year_debt || 0) -
+      (parseFloat(form.concession) || 0)
+  );
+
+  const handleLinkSibling = async () => {
+    const target = sibClassStudents.find((s) => String(s.id) === selectedSibId);
+    if (!target) {
+      onFeedback('error', 'Select a student from the list to link.');
+      return;
+    }
+    setLinkingSib(true);
+    try {
+      const updated = await linkStudentSibling(student.id, { admission_no: target.admission_no });
+      onUpdated(updated);
+      onFeedback('success', `${target.full_name} linked to family fee account!`);
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Sibling not found.');
+    } finally {
+      setLinkingSib(false);
+    }
+  };
+
+  const handleUnlinkSibling = async (siblingId: number) => {
+    try {
+      const updated = await unlinkStudentSibling(student.id, siblingId);
+      onUpdated(updated);
+      onFeedback('success', 'Sibling unlinked.');
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Failed to unlink sibling.');
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const tuitionAnnual = (parseFloat(form.monthly_tuition) || 0) * activeMonths;
+      const transportAnnual = form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0;
+      const saved = await updateStudent(student.id, {
+        admission_no: form.admission_no,
+        roll_no: form.roll_no,
+        full_name: form.full_name,
+        class_name: form.class_name,
+        section: form.section,
+        dob: form.dob,
+        gender: form.gender,
+        blood_group: form.blood_group,
+        category: form.category,
+        aadhaar_no: form.aadhaar_no,
+        previous_school: form.previous_school,
+        father_name: form.father_name,
+        father_phone: form.father_phone,
+        mother_name: form.mother_name,
+        mother_phone: form.mother_phone,
+        phone: form.phone,
+        email: form.email,
+        address: form.address,
+        photo_url: form.photo_url,
+        uses_transport: form.uses_transport,
+        village_name: form.village_name,
+        is_new_admission: form.is_new_admission,
+        tuition_fee: tuitionAnnual,
+        transport_fee: transportAnnual,
+        admission_fee: fixedAdmissionFee,
+        concession: parseFloat(form.concession) || 0,
+        annual_fee: computedProfileTotalFee,
+        status: form.status,
+        documents,
+      });
+      onUpdated(saved);
+      onFeedback('success', `${saved.full_name}'s complete profile & fees saved!`);
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Failed to save student profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-6"
+    >
+      {/* Top Profile Banner */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-school-navy text-xs font-bold uppercase tracking-wider self-start cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Class Directory</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSaveProfile}
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] rounded-xl bg-gradient-to-r from-school-navy to-school-blue hover:from-school-blue hover:to-school-navy text-white font-bold text-xs uppercase tracking-wider shadow-md cursor-pointer disabled:opacity-60"
+          >
+            <Save className="w-4 h-4 text-school-gold" />
+            <span>{saving ? 'Saving Profile...' : 'Save Student Profile'}</span>
+          </button>
+        </div>
+
+        <div className="pt-5 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          {/* Student Photo */}
+          <div className="relative flex-shrink-0">
+            <div className="w-28 h-28 rounded-2xl overflow-hidden bg-slate-100 border-2 border-school-gold shadow-md flex items-center justify-center">
+              {form.photo_url ? (
+                <img src={form.photo_url} alt={form.full_name} className="w-full h-full object-cover" />
+              ) : (
+                <Users className="w-10 h-10 text-slate-400" />
+              )}
+            </div>
+            <label className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-school-gold/25 text-school-navy text-[11px] font-bold cursor-pointer transition-colors">
+              <Camera className="w-3.5 h-3.5" />
+              <span>{uploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+              />
+            </label>
+          </div>
+
+          {/* Summary Info */}
+          <div className="flex-1 text-center sm:text-left space-y-2">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <span className="px-3 py-1 rounded-full bg-blue-50 text-school-blue text-xs font-bold">
+                {form.class_name} • Sec {form.section}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-amber-50 text-school-gold-dark text-xs font-bold">
+                Roll #{form.roll_no}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                Adm: {form.admission_no}
+              </span>
+            </div>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-school-navy">
+              {form.full_name || 'Student Profile'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Father: {form.father_name || '—'} • Father Phone: {form.father_phone || form.phone || '—'} • Aadhaar: {form.aadhaar_no || 'Not Added'}
+            </p>
+            <div className="flex flex-wrap justify-center sm:justify-start gap-4 pt-1 text-xs">
+              <span>
+                {(student.siblings || []).length > 0 ? 'Family Total Fee: ' : 'Total Fee: '}
+                <strong className="text-school-navy">
+                  ₹{((student.siblings || []).length > 0 ? (student.family_total_fee ?? student.annual_fee) : student.annual_fee).toLocaleString('en-IN')}
+                </strong>
+              </span>
+              <span>
+                {(student.siblings || []).length > 0 ? 'Family Paid: ' : 'Paid: '}
+                <strong className="text-emerald-700">
+                  ₹{((student.siblings || []).length > 0 ? (student.family_total_paid ?? student.total_paid) : student.total_paid).toLocaleString('en-IN')}
+                </strong>
+              </span>
+              <span>
+                {(student.siblings || []).length > 0 ? 'Family Balance: ' : 'Balance: '}
+                <strong className="text-amber-700">
+                  ₹{((student.siblings || []).length > 0 ? (student.family_balance_due ?? student.balance_due) : student.balance_due).toLocaleString('en-IN')}
+                </strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Editable Forms + Document Vault */}
+      <form onSubmit={handleSaveProfile} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Personal, Academic, Parent & Address */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Personal & Identity */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+            <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2 pb-3 border-b border-slate-100">
+              <User className="w-4 h-4 text-school-blue" />
+              <span>Personal & Academic Details</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1">Full Name * {isIdentityLocked && <Lock className="w-3 h-3 text-amber-600" />}</span>
+                </label>
+                <input required readOnly={isIdentityLocked} type="text" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={`w-full px-3.5 py-2 rounded-xl border text-sm ${isIdentityLocked ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed' : 'border-slate-200'}`} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Admission No *</label>
+                <input required type="text" value={form.admission_no} onChange={(e) => setForm({ ...form, admission_no: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Class *</label>
+                <select
+                  value={form.class_name}
+                  onChange={(e) => {
+                    const newCls = e.target.value;
+                    const rule = classMaster.find((c) => c.class_name === newCls);
+                    setForm({
+                      ...form,
+                      class_name: newCls,
+                      monthly_tuition: String(rule?.monthly_fee ?? 0),
+                      is_new_admission: ADMISSION_ELIGIBLE_CLASSES.has(newCls) ? form.is_new_admission : false,
+                    });
+                  }}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+                >
+                  {availableClasses.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Section</label>
+                  <input type="text" value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Roll No *</label>
+                  <input required type="text" value={form.roll_no} onChange={(e) => setForm({ ...form, roll_no: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1"><CreditCard className="w-3 h-3" /> Aadhaar Number</span>
+                </label>
+                <input type="text" placeholder="XXXX XXXX XXXX" value={form.aadhaar_no} onChange={(e) => setForm({ ...form, aadhaar_no: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1">Date of Birth {isIdentityLocked && <Lock className="w-3 h-3 text-amber-600" />}</span>
+                </label>
+                <input readOnly={isIdentityLocked} type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} className={`w-full px-3.5 py-2 rounded-xl border text-sm ${isIdentityLocked ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed' : 'border-slate-200'}`} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Gender</label>
+                <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Blood Group</label>
+                  <input type="text" placeholder="e.g. B+" value={form.blood_group} onChange={(e) => setForm({ ...form, blood_group: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Category</label>
+                  <input type="text" placeholder="Gen/OBC/SC" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Previous School Name</label>
+                <input type="text" value={form.previous_school} onChange={(e) => setForm({ ...form, previous_school: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          {/* Student Fee Structure & Concession (Editable & Synced Everywhere) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+            <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2 pb-3 border-b border-slate-100">
+              <IndianRupee className="w-4 h-4 text-school-gold-dark" />
+              <span>Student Fee Structure & Concession</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {isAdmissionEligible ? (
+                <label className="flex items-center gap-2 text-xs font-semibold text-school-navy cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.is_new_admission}
+                    onChange={(e) => setForm({ ...form, is_new_admission: e.target.checked })}
+                    className="rounded border-slate-300"
+                  />
+                  <span>New Admission (Master Admission Fee)</span>
+                </label>
+              ) : (
+                <div className="text-[11px] text-slate-500 italic flex items-center">
+                  No admission charge for {form.class_name} (only Class I, VI, IX, XI)
+                </div>
+              )}
+              <label className="flex items-center gap-2 text-xs font-semibold text-school-navy cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.uses_transport}
+                  onChange={(e) => setForm({ ...form, uses_transport: e.target.checked })}
+                  className="rounded border-slate-300"
+                />
+                <span>Uses School Transport (Bus)</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  Monthly Tuition Fee (₹/mo × {activeMonths})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.monthly_tuition}
+                  onChange={(e) => setForm({ ...form, monthly_tuition: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                  Admission Charge (Master Chart • Fixed)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`₹${fixedAdmissionFee.toLocaleString('en-IN')}`}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-sm font-semibold cursor-not-allowed"
+                />
+              </div>
+
+              {form.uses_transport && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Village</label>
+                    <select
+                      value={form.village_name}
+                      onChange={(e) => {
+                        const vName = e.target.value;
+                        const vil = villages.find((v) => v.village_name === vName);
+                        setForm({
+                          ...form,
+                          village_name: vName,
+                          monthly_transport: String(vil?.monthly_fee ?? 0),
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+                    >
+                      <option value="">-- Choose Village --</option>
+                      {villages.map((v) => (
+                        <option key={v.id} value={v.village_name}>{v.village_name} (₹{v.monthly_fee}/mo)</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                      Monthly Transport Fee (₹/mo × {activeMonths})
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.monthly_transport}
+                      onChange={(e) => setForm({ ...form, monthly_transport: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-emerald-700 uppercase mb-1">Concession (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.concession}
+                  onChange={(e) => setForm({ ...form, concession: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/30 text-sm font-semibold"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-school-navy text-white flex items-center justify-between">
+                <span className="text-xs text-slate-300 font-semibold">Total Annual Fee:</span>
+                <span className="text-lg font-bold text-school-gold">₹{computedProfileTotalFee.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Parent, Contact & Address */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+            <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2 pb-3 border-b border-slate-100">
+              <Phone className="w-4 h-4 text-school-emerald" />
+              <span>Parent, Contact & Address Details</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1">Father's Name {isIdentityLocked && <Lock className="w-3 h-3 text-amber-600" />}</span>
+                </label>
+                <input readOnly={isIdentityLocked} type="text" value={form.father_name} onChange={(e) => setForm({ ...form, father_name: e.target.value })} className={`w-full px-3.5 py-2 rounded-xl border text-sm ${isIdentityLocked ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed' : 'border-slate-200'}`} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Father's Phone Number</label>
+                <input type="text" placeholder="e.g. 98XXXXXXXX" value={form.father_phone} onChange={(e) => setForm({ ...form, father_phone: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1">Mother's Name {isIdentityLocked && <Lock className="w-3 h-3 text-amber-600" />}</span>
+                </label>
+                <input readOnly={isIdentityLocked} type="text" value={form.mother_name} onChange={(e) => setForm({ ...form, mother_name: e.target.value })} className={`w-full px-3.5 py-2 rounded-xl border text-sm ${isIdentityLocked ? 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed' : 'border-slate-200'}`} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mother's Phone Number</label>
+                <input type="text" placeholder="e.g. 98XXXXXXXX" value={form.mother_phone} onChange={(e) => setForm({ ...form, mother_phone: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Primary Contact Number</label>
+                <input type="text" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email Address</label>
+                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> Full Residential Address</span>
+                </label>
+                <textarea rows={2} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-4 h-4 text-school-gold" />
+                <span>{saving ? 'Saving...' : 'Save All Profile Details'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Siblings Link + Student Documents Vault */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2">
+                <Users className="w-4 h-4 text-school-blue" />
+                <span>Siblings in School ({(student.siblings || []).length})</span>
+              </h3>
+              {(student.siblings || []).length > 0 && (
+                <span className="text-xs font-bold text-emerald-700">
+                  Family Bal: ₹{(student.family_balance_due ?? student.balance_due).toLocaleString('en-IN')}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <select
+                value={sibClass}
+                onChange={(e) => setSibClass(e.target.value)}
+                className="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+              >
+                {availableClasses.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select
+                value={selectedSibId}
+                onChange={(e) => setSelectedSibId(e.target.value)}
+                className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+              >
+                {sibClassStudents.length === 0 ? (
+                  <option value="">No students in {sibClass}</option>
+                ) : (
+                  sibClassStudents.map((st) => (
+                    <option key={st.id} value={String(st.id)}>
+                      {st.full_name} (Roll #{st.roll_no})
+                    </option>
+                  ))
+                )}
+              </select>
+              <button
+                type="button"
+                onClick={handleLinkSibling}
+                disabled={linkingSib || !selectedSibId}
+                className="sm:col-span-3 px-3 py-2 rounded-xl bg-school-navy hover:bg-school-blue text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {linkingSib ? '...' : 'Link'}
+              </button>
+            </div>
+
+            {(student.siblings || []).length > 0 && (
+              <div className="space-y-2">
+                {(student.siblings || []).map((sb) => (
+                  <div key={sb.id} className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/60 border border-blue-200 text-xs">
+                    <div>
+                      <strong className="text-school-navy">{sb.full_name}</strong>
+                      <span className="text-slate-600 ml-2">{sb.class_name} ({sb.section}) • Roll #{sb.roll_no}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUnlinkSibling(sb.id)}
+                      className="text-rose-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      Unlink
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+            <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2 pb-3 border-b border-slate-100">
+              <FileText className="w-4 h-4 text-school-gold-dark" />
+              <span>Student Documents Vault ({documents.length})</span>
+            </h3>
+
+            {/* Upload Document Box */}
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Document Type</label>
+                <select
+                  value={docType}
+                  onChange={(e) => setDocType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+                >
+                  {DOC_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Document Title (Optional)</label>
+                <input
+                  type="text"
+                  placeholder={`e.g. ${docType}`}
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors">
+                {uploadingDoc ? <Upload className="w-4 h-4 animate-bounce" /> : <Plus className="w-4 h-4 text-school-gold" />}
+                <span>{uploadingDoc ? 'Uploading Document...' : 'Upload Document (PDF / Image)'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => handleDocumentUpload(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+
+            {/* Uploaded Documents List */}
+            {documents.length === 0 ? (
+              <p className="text-xs text-slate-400 italic text-center py-6">
+                No documents uploaded yet. Upload Aadhaar Card, Birth Certificate, TC, or Marksheet above.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                {documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-school-gold/60 transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2 py-0.5 rounded">
+                        {doc.doc_type}
+                      </span>
+                      <div className="font-bold text-xs text-school-navy truncate mt-1">{doc.title}</div>
+                      <div className="text-[11px] text-slate-500 truncate">{doc.file_name} • {doc.uploaded_at}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg bg-white border border-slate-200 hover:border-school-blue text-school-blue"
+                        title="Open / View Document"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDocument(doc.id)}
+                        className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                        title="Delete Document"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </form>
+    </motion.div>
+  );
+};

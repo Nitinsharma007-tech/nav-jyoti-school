@@ -9,7 +9,7 @@ export const defaultSettings: SchoolSettings = {
   phone: "+91 (Contact Available on Request)", // Configurable placeholder
   alternate_phone: "",
   office_hours: "Monday to Saturday: 8:00 AM – 2:30 PM (Sunday Closed)",
-  google_map_embed_url: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d111244.33614920803!2d76.9538!3d29.4005!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x390df0343a90326f%3A0xe5a36371ec2b07e8!2sSamalkha%2C%20Haryana!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin",
+  google_map_embed_url: "https://maps.google.com/maps?q=Nav+Jyoti+Public+School+Samalkha,+JW7H%2B75W,+Birachpur,+Haryana+132037&t=&z=16&ie=UTF8&iwloc=&output=embed",
   facebook_url: "https://facebook.com",
   instagram_url: "https://instagram.com",
   youtube_url: "https://youtube.com",
@@ -23,10 +23,10 @@ export const defaultSettings: SchoolSettings = {
 export const defaultHeroSlides = [
   {
     id: 1,
-    image: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1920&q=80",
+    image: "/images/campus/campus-overview-buses.jpg",
     badge: "Welcome to Our Campus",
     title: "Nav Jyoti Sr. Sec. School",
-    subtitle: "A legacy of educational dedication and student empowerment located in Samalkha, Karnal.",
+    subtitle: "A legacy of educational dedication, green campus serenity, and student empowerment in Samalkha, Karnal.",
     ctaPrimary: "Explore Admissions",
     ctaPrimaryLink: "/admissions/enquiry",
     ctaSecondary: "About Our School",
@@ -34,10 +34,10 @@ export const defaultHeroSlides = [
   },
   {
     id: 2,
-    image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1920&q=80",
-    badge: "Holistic Development",
-    title: "Academic Focus & Character Building",
-    subtitle: "Providing students with comprehensive foundational learning and personal growth opportunities.",
+    image: "/images/campus/campus-assembly.jpg",
+    badge: "Discipline & Values",
+    title: "Morning Assembly & Character Building",
+    subtitle: "Cultivating unity, mindfulness, and foundational values every morning on our lush green campus lawn.",
     ctaPrimary: "View Academics",
     ctaPrimaryLink: "/academics",
     ctaSecondary: "Contact Administration",
@@ -45,10 +45,10 @@ export const defaultHeroSlides = [
   },
   {
     id: 3,
-    image: "https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=1920&q=80",
-    badge: "Safe Learning Environment",
-    title: "Modern Classrooms & Creative Spaces",
-    subtitle: "Dedicated mentorship by qualified educators focused on bringing out each child's potential.",
+    image: "/images/campus/campus-aerial-garden.jpg",
+    badge: "Safe & Green Campus",
+    title: "Landscaped Gardens & Safe Transport",
+    subtitle: "A vibrant, eco-friendly learning environment with dedicated school buses and well-maintained academic wings.",
     ctaPrimary: "Discover Facilities",
     ctaPrimaryLink: "/facilities",
     ctaSecondary: "Admissions Process",
@@ -146,45 +146,59 @@ export const defaultEvents: SchoolEvent[] = [
 export const defaultGallery: GalleryItem[] = [
   {
     id: 1,
-    title: "School Campus & Academic Building",
+    title: "Morning Assembly on the Campus Lawn",
     category: "Campus",
-    image_url: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80",
-    caption: "The front academic building and green campus surrounding."
+    image_url: "/images/campus/campus-assembly.jpg",
+    caption: "Students and teachers gathered on the green lawn for daily morning assembly and value-based guidance."
   },
   {
     id: 2,
+    title: "Main Academic Block & School Buses",
+    category: "Campus",
+    image_url: "/images/campus/campus-overview-buses.jpg",
+    caption: "Panoramic view of the school building, landscaped gardens, and dedicated yellow school buses."
+  },
+  {
+    id: 3,
+    title: "Campus Gardens & Paver Pathways",
+    category: "Campus",
+    image_url: "/images/campus/campus-aerial-garden.jpg",
+    caption: "Lush greenery, manicured hedges, and clean pathways leading to the classrooms."
+  },
+  {
+    id: 4,
+    title: "Green Playground & Campus Courtyard",
+    category: "Campus",
+    image_url: "/images/campus/campus-lawn-building.jpg",
+    caption: "Spacious open lawn and shaded trees providing a refreshing outdoor environment for students."
+  },
+  {
+    id: 5,
     title: "Modern Science Laboratories",
     category: "Academics",
     image_url: "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1200&q=80",
     caption: "Equipped science practical lab for observational learning."
   },
   {
-    id: 3,
+    id: 6,
     title: "School Library & Reading Zone",
-    category: "Campus",
+    category: "Academics",
     image_url: "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=1200&q=80",
     caption: "A quiet space stocked with reference books, periodicals, and literature."
   },
   {
-    id: 4,
+    id: 7,
     title: "Sports Day Track Events",
     category: "Sports",
     image_url: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
     caption: "Students participating enthusiastically in sprint competitions."
   },
   {
-    id: 5,
+    id: 8,
     title: "Annual Day Cultural Dance",
     category: "Cultural",
     image_url: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1200&q=80",
     caption: "Traditional folk dance presentation by senior secondary students."
-  },
-  {
-    id: 6,
-    title: "Interactive Classroom Learning",
-    category: "Academics",
-    image_url: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1200&q=80",
-    caption: "Active classroom discussion guided by our teaching faculty."
   }
 ];
 

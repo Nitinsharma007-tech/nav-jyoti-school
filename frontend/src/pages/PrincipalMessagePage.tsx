@@ -1,11 +1,17 @@
 import React from 'react';
 import { PageBanner } from '../components/common/PageBanner';
-import { defaultLeadership, defaultSettings } from '../data/defaultData';
+import { useSchoolSettings } from '../context/SchoolSettingsContext';
 import { Quote, Award, CheckCircle, Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const PrincipalMessagePage: React.FC = () => {
-  const { principal } = defaultLeadership;
+  const { settings } = useSchoolSettings();
+  const principal = {
+    name: settings.principal_name,
+    image: settings.principal_image,
+    quote: settings.principal_quote,
+    message: settings.principal_message,
+  };
 
   return (
     <div>

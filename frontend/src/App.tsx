@@ -1,9 +1,12 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { TopBar } from './components/common/TopBar';
 import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { ScrollToTop } from './components/common/ScrollToTop';
+import { ScrollProgressBar } from './components/common/MotionPrimitives';
+import { SchoolSettingsProvider } from './context/SchoolSettingsContext';
 
 // Public Pages
 import { HomePage } from './pages/HomePage';
@@ -33,8 +36,11 @@ const AppLayout: React.FC = () => {
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   return (
+    <SchoolSettingsProvider>
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col min-h-screen">
       <ScrollToTop />
+      {!isAdminRoute && <ScrollProgressBar />}
       
       {/* Show Public Header only on non-admin routes */}
       {!isAdminRoute && (
@@ -94,6 +100,8 @@ const AppLayout: React.FC = () => {
       {/* Show Public Footer only on non-admin routes */}
       {!isAdminRoute && <Footer />}
     </div>
+    </MotionConfig>
+    </SchoolSettingsProvider>
   );
 };
 

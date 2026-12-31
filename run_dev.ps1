@@ -13,11 +13,15 @@ Start-Sleep -Seconds 2
 # 2. Start Frontend
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\frontend'; npm run dev"
 
+# 3. Start WhatsApp Bridge
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$root\whatsapp-bridge'; npm start"
+
 Write-Host ""
-Write-Host "Both servers started in separate windows!" -ForegroundColor Green
+Write-Host "All three servers started in separate windows!" -ForegroundColor Green
 Write-Host "1. Public Website:    http://localhost:5173" -ForegroundColor White
 Write-Host "2. Admin Dashboard:   http://localhost:5173/admin/login" -ForegroundColor White
 Write-Host "3. Swagger API Docs:  http://127.0.0.1:8000/api/docs" -ForegroundColor White
+Write-Host "4. WhatsApp Bridge:   http://127.0.0.1:3001/health" -ForegroundColor White
 Write-Host ""
 Write-Host "Default Admin Credentials:" -ForegroundColor Yellow
 Write-Host "Username: admin" -ForegroundColor White

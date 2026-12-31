@@ -1,17 +1,26 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, MapPin, Clock, ArrowRight, Sparkles } from 'lucide-react';
+import { SchoolEvent } from '../../types';
 import { defaultEvents } from '../../data/defaultData';
+import { fetchPublicEvents } from '../../services/api';
+import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitives';
 
 export const UpcomingEvents: React.FC = () => {
-  const events = defaultEvents.slice(0, 3);
+  const [events, setEvents] = useState<SchoolEvent[]>(defaultEvents.slice(0, 3));
+
+  useEffect(() => {
+    fetchPublicEvents().then((data) => {
+      if (data !== null) setEvents(data.slice(0, 3));
+    });
+  }, []);
 
   return (
     <section className="py-20 bg-slate-50 border-t border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+        <FadeInReveal direction="up" className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-school-blue text-xs font-semibold uppercase tracking-wider mb-3">
               <Sparkles className="w-3.5 h-3.5 text-school-gold" />
@@ -27,26 +36,28 @@ export const UpcomingEvents: React.FC = () => {
 
           <Link
             to="/events"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-colors self-start md:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-lg bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-sm hover:shadow-md self-start md:self-auto"
           >
             <span>View All Events</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
+        </FadeInReveal>
 
         {/* Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <StaggerGrid key={events.map((e) => e.id).join(',')} className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {events.map((evt) => (
+            <StaggerItem key={evt.id}>
             <div
-              key={evt.id}
-              className="bg-white rounded-xl overflow-hidden shadow-xs hover:shadow-card-hover border border-slate-200/80 transition-all duration-300 flex flex-col group"
+              className="h-full bg-white rounded-2xl overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-1 border border-slate-200/80 hover:border-school-gold/50 transition-all duration-300 flex flex-col group"
             >
               {/* Event Image */}
-              <div className="relative h-48 overflow-hidden bg-slate-100">
+              <div className="relative h-52 overflow-hidden bg-slate-100">
                 <img
                   src={evt.image_url}
                   alt={evt.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
                 <div className="absolute top-3 left-3 bg-school-navy text-school-gold text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded shadow">
                   {evt.category}
@@ -84,8 +95,9 @@ export const UpcomingEvents: React.FC = () => {
                 </div>
               </div>
             </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
 
       </div>
     </section>

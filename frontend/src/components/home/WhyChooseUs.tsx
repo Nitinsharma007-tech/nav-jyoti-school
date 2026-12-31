@@ -1,5 +1,6 @@
 import React from 'react';
 import { BookOpen, Users, Sparkles, ShieldCheck, Trophy, Palette } from 'lucide-react';
+import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitives';
 
 export const WhyChooseUs: React.FC = () => {
   const features = [
@@ -46,8 +47,8 @@ export const WhyChooseUs: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Heading */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-school-blue text-xs font-semibold uppercase tracking-wider mb-3">
+        <FadeInReveal direction="up" className="text-center max-w-3xl mx-auto mb-16">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-school-blue text-xs font-semibold uppercase tracking-wider mb-3">
             <span>Our Distinctions</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-school-navy tracking-tight">
@@ -56,16 +57,16 @@ export const WhyChooseUs: React.FC = () => {
           <p className="mt-4 text-school-slate text-base sm:text-lg">
             Dedicated to providing the Samalkha community with an educational environment rooted in values, diligence, and academic guidance.
           </p>
-        </div>
+        </FadeInReveal>
 
         {/* Feature Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {features.map((item, index) => {
             const Icon = item.icon;
             return (
+              <StaggerItem key={index}>
               <div
-                key={index}
-                className="group relative bg-slate-50 hover:bg-white rounded-xl p-8 border border-slate-200/80 hover:border-school-gold/50 shadow-xs hover:shadow-card-hover transition-all duration-300 flex flex-col justify-between"
+                className="h-full group relative bg-slate-50/90 hover:bg-white rounded-2xl p-8 border border-slate-200/80 hover:border-school-gold/60 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">
@@ -90,9 +91,10 @@ export const WhyChooseUs: React.FC = () => {
                   <span>Educational Standard</span>
                 </div>
               </div>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerGrid>
 
       </div>
     </section>

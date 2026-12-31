@@ -1,10 +1,22 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Quote, ArrowRight, UserCheck } from 'lucide-react';
-import { defaultLeadership } from '../../data/defaultData';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 
 export const LeadershipSection: React.FC = () => {
-  const { director, principal } = defaultLeadership;
+  const { settings } = useSchoolSettings();
+  const director = {
+    name: settings.director_name,
+    image: settings.director_image,
+    quote: settings.director_quote,
+    message: settings.director_message,
+  };
+  const principal = {
+    name: settings.principal_name,
+    image: settings.principal_image,
+    quote: settings.principal_quote,
+    message: settings.principal_message,
+  };
 
   return (
     <section className="py-20 bg-slate-50 relative overflow-hidden border-t border-b border-slate-200/70">

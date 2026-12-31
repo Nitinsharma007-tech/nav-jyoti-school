@@ -1,10 +1,11 @@
 import React from 'react';
 import { PageBanner } from '../components/common/PageBanner';
-import { defaultSettings, defaultLeadership } from '../data/defaultData';
+import { useSchoolSettings } from '../context/SchoolSettingsContext';
 import { CheckCircle2, Award, BookOpen, Users, Compass, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const AboutPage: React.FC = () => {
+  const { settings } = useSchoolSettings();
   return (
     <div>
       <PageBanner
@@ -65,7 +66,7 @@ export const AboutPage: React.FC = () => {
                 />
                 <div className="absolute bottom-0 inset-x-0 bg-school-navy/85 backdrop-blur-xs p-5 text-white">
                   <p className="text-xs text-school-gold font-bold uppercase tracking-wider">Campus Location</p>
-                  <p className="font-serif font-bold text-base mt-0.5">{defaultSettings.location}</p>
+                  <p className="font-serif font-bold text-base mt-0.5">{settings.location}</p>
                 </div>
               </div>
             </div>
@@ -140,11 +141,11 @@ export const AboutPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-white/5 rounded-lg border border-white/10 text-center">
                   <p className="text-xs text-school-gold uppercase font-bold">Director</p>
-                  <p className="font-serif font-bold text-base text-white mt-1">{defaultLeadership.director.name}</p>
+                  <p className="font-serif font-bold text-base text-white mt-1">{settings.director_name}</p>
                 </div>
                 <div className="p-4 bg-white/5 rounded-lg border border-white/10 text-center">
                   <p className="text-xs text-school-gold uppercase font-bold">Principal</p>
-                  <p className="font-serif font-bold text-base text-white mt-1">{defaultLeadership.principal.name}</p>
+                  <p className="font-serif font-bold text-base text-white mt-1">{settings.principal_name}</p>
                 </div>
               </div>
             </div>

@@ -1,10 +1,11 @@
 import React from 'react';
 import { PageBanner } from '../components/common/PageBanner';
-import { defaultSettings } from '../data/defaultData';
+import { useSchoolSettings } from '../context/SchoolSettingsContext';
 import { GraduationCap, CheckCircle2, FileText, ArrowRight, HelpCircle, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const AdmissionProcedurePage: React.FC = () => {
+  const { settings } = useSchoolSettings();
   return (
     <div>
       <PageBanner
@@ -24,7 +25,7 @@ export const AdmissionProcedurePage: React.FC = () => {
           <div className="bg-blue-50 border border-blue-200 rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
             <div>
               <span className="text-xs uppercase font-bold tracking-wider text-school-blue bg-white px-3 py-1 rounded shadow-2xs">
-                Session {defaultSettings.academic_year}
+                Session {settings.academic_year}
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-school-navy mt-2">
                 Admissions Now Open

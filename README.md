@@ -71,7 +71,7 @@ An institutional, production-ready website and administrative management platfor
 cd backend
 
 # 2. Activate virtual environment (Windows PowerShell)
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1  
 
 # (On Linux / macOS: source .venv/bin/activate)
 
@@ -82,6 +82,8 @@ python app/initial_data.py
 
 # 4. Start FastAPI server
 cd backend
+
+
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -136,3 +138,11 @@ Refer to [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for complete instructions co
 - Nginx reverse proxy with SSL (Let's Encrypt / Certbot)
 - Automated daily database backup scripts (`pg_dump` with 30-day retention)
 - Disaster recovery procedures
+
+(.venv) PS C:\Users\nitin\OneDrive\Desktop\Nav Jyoti> cd "c:\Users\nitin\OneDrive\Desktop\Nav Jyoti\whatsapp-bridge"
+(.venv) PS C:\Users\nitin\OneDrive\Desktop\Nav Jyoti\whatsapp-bridge> npm start
+
+Option 1 — Unlink from Your Phone (Easiest)
+On the currently linked phone, open WhatsApp → Linked Devices.
+Tap the linked session and choose Log out.
+Restart the bridge (Ctrl+C, then npm start in whatsapp-bridge/). A fresh QR code will appear—scan it with the new WhatsApp account.

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
 import { defaultNotices } from '../data/defaultData';
+import { fetchPublicNotices } from '../services/api';
 import { Notice } from '../types';
 import { Bell, Search, Calendar, FileText, Pin, ArrowRight, Tag } from 'lucide-react';
 import { NoticeModal } from '../components/common/NoticeModal';
@@ -9,10 +10,17 @@ export const NewsNoticesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeNotice, setActiveNotice] = useState<Notice | null>(null);
+  const [notices, setNotices] = useState<Notice[]>(defaultNotices);
+
+  useEffect(() => {
+    fetchPublicNotices().then((data) => {
+      if (data !== null) setNotices(data);
+    });
+  }, []);
 
   const categories = ['All', 'Academic', 'Admission', 'Event', 'Examination', 'General'];
 
-  const filteredNotices = defaultNotices.filter((n) => {
+  const filteredNotices = notices.filter((n) => {
     const matchesCategory = selectedCategory === 'All' || n.category === selectedCategory;
     const matchesSearch = n.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           n.content.toLowerCase().includes(searchTerm.toLowerCase());

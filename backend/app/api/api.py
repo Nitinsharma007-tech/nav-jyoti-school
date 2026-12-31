@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.endpoints import auth, enquiries, notices, events, gallery, staff, settings, upload
+from app.api.endpoints import auth, enquiries, notices, events, gallery, staff, settings, upload, students
 
 api_router = APIRouter()
 
@@ -11,3 +11,4 @@ api_router.include_router(gallery.router, prefix="/gallery", tags=["Campus Galle
 api_router.include_router(staff.router, prefix="/staff", tags=["Staff Management"])
 api_router.include_router(settings.router, prefix="/settings", tags=["Website Settings"])
 api_router.include_router(upload.router, prefix="/upload", tags=["File & Media Uploads"])
+api_router.include_router(students.router, prefix="/students", tags=["Student & Fee Management"])

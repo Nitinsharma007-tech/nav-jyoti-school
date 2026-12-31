@@ -1,6 +1,8 @@
 import os
+from sqlalchemy import inspect, text
 import app.models # Ensures all models are registered in Base.metadata
 from app.core.database import engine, Base, SessionLocal
+from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.user import User
 from app.models.notice import Notice
@@ -8,21 +10,58 @@ from app.models.event import SchoolEvent
 from app.models.gallery import GalleryImage
 from app.models.settings import WebsiteSetting
 
+def _ensure_student_fee_columns():
+    """Safely add new fee-structure columns to existing students table if missing."""
+    inspector = inspect(engine)
+    if "students" not in inspector.get_table_names():
+        return
+    existing_cols = {c["name"] for c in inspector.get_columns("students")}
+    new_cols = {
+        "tuition_fee": "FLOAT NOT NULL DEFAULT 0.0",
+        "transport_fee": "FLOAT NOT NULL DEFAULT 0.0",
+        "dress_fee": "FLOAT NOT NULL DEFAULT 0.0",
+        "admission_fee": "FLOAT NOT NULL DEFAULT 0.0",
+        "additional_charges": "FLOAT NOT NULL DEFAULT 0.0",
+        "additional_charges_note": "VARCHAR(200)",
+        "previous_year_debt": "FLOAT NOT NULL DEFAULT 0.0",
+        "concession": "FLOAT NOT NULL DEFAULT 0.0",
+        "concession_note": "VARCHAR(200)",
+        "opening_paid": "FLOAT NOT NULL DEFAULT 0.0",
+        "fee_status": "VARCHAR(30) NOT NULL DEFAULT 'Pending'",
+        "aadhaar_no": "VARCHAR(30)",
+        "father_phone": "VARCHAR(30)",
+        "mother_phone": "VARCHAR(30)",
+        "blood_group": "VARCHAR(15)",
+        "category": "VARCHAR(40)",
+        "previous_school": "VARCHAR(200)",
+        "documents_json": "TEXT DEFAULT '[]'",
+        "uses_transport": "BOOLEAN NOT NULL DEFAULT 0",
+        "village_name": "VARCHAR(120)",
+        "is_new_admission": "BOOLEAN NOT NULL DEFAULT 0",
+        "family_group_id": "VARCHAR(60)",
+    }
+    with engine.begin() as conn:
+        for col_name, col_def in new_cols.items():
+            if col_name not in existing_cols:
+                conn.execute(text(f"ALTER TABLE students ADD COLUMN {col_name} {col_def}"))
+
+
 def init_db():
     print("Creating all database tables in Base.metadata...")
     Base.metadata.create_all(bind=engine)
+    _ensure_student_fee_columns()
 
     db = SessionLocal()
     try:
         # Check Superadmin user
-        admin = db.query(User).filter(User.username == "admin").first()
+        admin = db.query(User).filter(User.username == settings.ADMIN_USERNAME).first()
         if not admin:
-            print("Seeding initial superadmin user (admin)...")
+            print(f"Seeding initial superadmin user ({settings.ADMIN_USERNAME})...")
             admin_user = User(
-                username="admin",
-                email="navjyoti.samalkha@gmail.com",
-                full_name="School Administrator",
-                hashed_password=get_password_hash("admin123"),
+                username=settings.ADMIN_USERNAME,
+                email=settings.ADMIN_EMAIL,
+                full_name=settings.ADMIN_FULL_NAME,
+                hashed_password=get_password_hash(settings.ADMIN_PASSWORD),
                 role="superadmin",
                 is_active=True
             )
@@ -51,8 +90,12 @@ def init_db():
                 db.add(WebsiteSetting(key=key, value=val))
         db.commit()
 
+        # Only seed default notices, events, and gallery on the very first run.
+        # Once initial_seed_completed is recorded, deletions made in the Admin Portal stay permanent.
+        seed_flag = db.query(WebsiteSetting).filter(WebsiteSetting.key == "initial_seed_completed").first()
+
         # Seed initial notices
-        if db.query(Notice).count() == 0:
+        if not seed_flag and db.query(Notice).count() == 0:
             print("Seeding default official notices...")
             sample_notices = [
                 Notice(
@@ -88,7 +131,7 @@ def init_db():
             db.commit()
 
         # Seed initial events
-        if db.query(SchoolEvent).count() == 0:
+        if not seed_flag and db.query(SchoolEvent).count() == 0:
             print("Seeding initial events...")
             sample_events = [
                 SchoolEvent(
@@ -117,7 +160,7 @@ def init_db():
             db.commit()
 
         # Seed gallery items
-        if db.query(GalleryImage).count() == 0:
+        if not seed_flag and db.query(GalleryImage).count() == 0:
             print("Seeding default gallery photographs...")
             sample_gallery = [
                 GalleryImage(
@@ -145,6 +188,17 @@ def init_db():
             for g in sample_gallery:
                 db.add(g)
             db.commit()
+
+        if not seed_flag:
+            db.add(WebsiteSetting(key="initial_seed_completed", value="true"))
+            db.commit()
+
+        # Ensure organized upload folders exist for school management and all existing students
+        from app.core.storage import ensure_base_upload_folders, ensure_student_folder
+        from app.models.student import Student
+        ensure_base_upload_folders()
+        for st in db.query(Student).all():
+            ensure_student_folder(st.class_name, st.full_name, st.admission_no)
 
         print("Database initialization and initial seeding complete!")
     finally:

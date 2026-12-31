@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ChevronDown, GraduationCap } from 'lucide-react';
-import { defaultSettings } from '../../data/defaultData';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 
 export const Navbar: React.FC = () => {
+  const { settings } = useSchoolSettings();
   const [isOpen, setIsOpen] = useState(false);
   const [aboutDropdown, setAboutDropdown] = useState(false);
   const [admissionsDropdown, setAdmissionsDropdown] = useState(false);
@@ -36,7 +38,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className={`sticky top-0 z-50 bg-white transition-all duration-300 ${scrolled ? 'shadow-md border-b border-slate-200' : 'border-b border-slate-100'}`}>
+    <nav className={`sticky top-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white/90 backdrop-blur-md shadow-card border-b border-slate-200/80' : 'bg-white border-b border-slate-100'}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-20">
           
@@ -47,7 +49,7 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="font-serif font-bold text-lg sm:text-xl text-school-navy tracking-tight leading-tight group-hover:text-school-blue transition-colors">
-                {defaultSettings.school_name}
+                {settings.school_name}
               </span>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-[11px] text-school-slate-light tracking-wider uppercase font-semibold">
@@ -55,7 +57,7 @@ export const Navbar: React.FC = () => {
                 </span>
                 <span className="hidden sm:inline-block w-1 h-1 rounded-full bg-school-gold"></span>
                 <span className="hidden sm:inline-block text-[11px] text-school-gold-dark font-medium italic">
-                  Imagine, Participate, Create
+                  {settings.tagline}
                 </span>
               </div>
             </div>
@@ -89,25 +91,33 @@ export const Navbar: React.FC = () => {
                 <ChevronDown className="w-4 h-4" />
               </button>
 
-              {aboutDropdown && (
-                <div className="absolute left-0 top-full w-56 bg-white rounded-lg shadow-xl border border-slate-100 py-2 animate-in fade-in duration-150 z-50">
-                  <Link to="/about" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    About School
-                  </Link>
-                  <Link to="/director-message" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Director's Message
-                  </Link>
-                  <Link to="/principal-message" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Principal's Message
-                  </Link>
-                  <Link to="/vision-mission" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Our Vision & Mission
-                  </Link>
-                  <Link to="/faculty" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Our Faculty & Mentors
-                  </Link>
-                </div>
-              )}
+              <AnimatePresence>
+                {aboutDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="absolute left-0 top-full w-56 bg-white/95 backdrop-blur-md rounded-xl shadow-card-hover border border-slate-100 py-2 z-50"
+                  >
+                    <Link to="/about" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      About School
+                    </Link>
+                    <Link to="/director-message" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Director's Message
+                    </Link>
+                    <Link to="/principal-message" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Principal's Message
+                    </Link>
+                    <Link to="/vision-mission" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Our Vision & Mission
+                    </Link>
+                    <Link to="/faculty" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Our Faculty & Mentors
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <Link
@@ -136,16 +146,24 @@ export const Navbar: React.FC = () => {
                 <ChevronDown className="w-4 h-4" />
               </button>
 
-              {admissionsDropdown && (
-                <div className="absolute left-0 top-full w-56 bg-white rounded-lg shadow-xl border border-slate-100 py-2 animate-in fade-in duration-150 z-50">
-                  <Link to="/admissions/procedure" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Admission Procedure
-                  </Link>
-                  <Link to="/admissions/enquiry" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue font-medium text-school-blue">
-                    Online Admission Enquiry
-                  </Link>
-                </div>
-              )}
+              <AnimatePresence>
+                {admissionsDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="absolute left-0 top-full w-56 bg-white/95 backdrop-blur-md rounded-xl shadow-card-hover border border-slate-100 py-2 z-50"
+                  >
+                    <Link to="/admissions/procedure" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Admission Procedure
+                    </Link>
+                    <Link to="/admissions/enquiry" className="block px-4 py-2.5 text-sm hover:bg-slate-50 hover:text-school-blue font-semibold text-school-blue transition-colors">
+                      Online Admission Enquiry
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <Link
@@ -183,16 +201,24 @@ export const Navbar: React.FC = () => {
                 <ChevronDown className="w-4 h-4" />
               </button>
 
-              {newsDropdown && (
-                <div className="absolute left-0 top-full w-52 bg-white rounded-lg shadow-xl border border-slate-100 py-2 animate-in fade-in duration-150 z-50">
-                  <Link to="/news" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    School Notices
-                  </Link>
-                  <Link to="/events" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue">
-                    Upcoming Events
-                  </Link>
-                </div>
-              )}
+              <AnimatePresence>
+                {newsDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="absolute left-0 top-full w-52 bg-white/95 backdrop-blur-md rounded-xl shadow-card-hover border border-slate-100 py-2 z-50"
+                  >
+                    <Link to="/news" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      School Notices
+                    </Link>
+                    <Link to="/events" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Upcoming Events
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <Link
@@ -207,7 +233,7 @@ export const Navbar: React.FC = () => {
             {/* Admission CTA Button */}
             <Link
               to="/admissions/enquiry"
-              className="ml-3 inline-flex items-center gap-2 bg-gradient-to-r from-school-gold to-school-gold-light hover:from-school-gold-light hover:to-school-gold text-school-navy font-semibold px-4 py-2.5 rounded-md shadow-sm hover:shadow transition-all text-xs uppercase tracking-wider"
+              className="ml-3 inline-flex items-center gap-2 bg-gradient-to-r from-school-gold to-school-gold-light hover:from-school-gold-light hover:to-school-gold text-school-navy font-bold px-4 py-2.5 rounded-lg shadow-sm hover:shadow-gold-glow transition-all duration-200 text-xs uppercase tracking-wider"
             >
               <GraduationCap className="w-4 h-4" />
               <span>Admission Enquiry</span>
@@ -218,8 +244,9 @@ export const Navbar: React.FC = () => {
           <div className="lg:hidden flex items-center">
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 rounded-md text-school-slate hover:text-school-navy hover:bg-slate-100 focus:outline-none"
+              className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-school-slate hover:text-school-navy hover:bg-slate-100 transition-colors"
               aria-label="Toggle Menu"
+              aria-expanded={isOpen}
             >
               {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -228,8 +255,15 @@ export const Navbar: React.FC = () => {
       </div>
 
       {/* Mobile Menu Slide-Out */}
+      <AnimatePresence>
       {isOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-6 space-y-1 shadow-lg max-h-[85vh] overflow-y-auto">
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.24, ease: 'easeInOut' }}
+          className="lg:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-6 space-y-1 shadow-lg max-h-[85vh] overflow-y-auto"
+        >
           <Link
             to="/"
             className={`block px-3 py-2.5 rounded-md font-medium text-base ${
@@ -305,8 +339,9 @@ export const Navbar: React.FC = () => {
               <span>Apply for Admission</span>
             </Link>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </nav>
   );
 };

@@ -1,12 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
 import { defaultEvents } from '../data/defaultData';
+import { fetchPublicEvents } from '../services/api';
+import { SchoolEvent } from '../types';
 import { Calendar, MapPin, Clock, Sparkles } from 'lucide-react';
 
 export const EventsPage: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'past'>('all');
+  const [events, setEvents] = useState<SchoolEvent[]>(defaultEvents);
 
-  const filteredEvents = defaultEvents.filter((evt) => {
+  useEffect(() => {
+    fetchPublicEvents().then((data) => {
+      if (data !== null) setEvents(data);
+    });
+  }, []);
+
+  const filteredEvents = events.filter((evt) => {
     if (filter === 'upcoming') return evt.is_upcoming;
     if (filter === 'past') return !evt.is_upcoming;
     return true;

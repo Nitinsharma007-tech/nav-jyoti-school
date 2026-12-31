@@ -11,24 +11,35 @@ from app.schemas.settings import SettingsUpdate, PublicSettingsResponse
 
 router = APIRouter()
 
-@router.get("/public", response_model=PublicSettingsResponse)
+@router.get("/public")
 def get_public_settings(db: Session = Depends(get_db)):
     settings_db = {s.key: s.value for s in db.query(WebsiteSetting).all()}
     
-    return {
-        "school_name": settings_db.get("school_name", settings.SCHOOL_NAME),
-        "tagline": settings_db.get("tagline", "Nurturing Minds, Building Character, Inspiring Excellence"),
-        "location": settings_db.get("location", settings.SCHOOL_LOCATION),
-        "address": settings_db.get("address", "Nav Jyoti Sr. Sec. School Campus, Samalkha, District Karnal, Haryana - 132101, India"),
-        "email": settings_db.get("email", settings.SCHOOL_EMAIL),
-        "phone": settings_db.get("phone", "+91 (Contact Available on Request)"),
-        "office_hours": settings_db.get("office_hours", "Monday to Saturday: 8:00 AM – 2:30 PM (Sunday Closed)"),
-        "google_map_embed_url": settings_db.get("google_map_embed_url", "https://maps.google.com"),
+    defaults = {
+        "school_name": settings.SCHOOL_NAME,
+        "tagline": "Imagine, Participate, Create",
+        "location": settings.SCHOOL_LOCATION,
+        "address": "Nav Jyoti Sr. Sec. School Campus, Samalkha, District Karnal, Haryana - 132101, India",
+        "email": settings.SCHOOL_EMAIL,
+        "phone": "+91 (Contact Available on Request)",
+        "office_hours": "Monday to Saturday: 8:00 AM – 2:30 PM (Sunday Closed)",
+        "google_map_embed_url": "https://maps.google.com/maps?q=Nav+Jyoti+Public+School+Samalkha,+JW7H%2B75W,+Birachpur,+Haryana+132037&t=&z=16&ie=UTF8&iwloc=&output=embed",
         "admission_open": settings_db.get("admission_open", "true").lower() == "true",
-        "academic_year": settings_db.get("academic_year", "2026 - 2027"),
-        "director_name": settings_db.get("director_name", settings.DIRECTOR_NAME),
-        "principal_name": settings_db.get("principal_name", settings.PRINCIPAL_NAME),
+        "academic_year": "2026 - 2027",
+        "director_name": settings.DIRECTOR_NAME,
+        "director_image": "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=800&q=80",
+        "director_quote": "True education is the harmonious development of the physical, mental, and moral faculties of a student.",
+        "director_message": "At Nav Jyoti Sr. Sec. School, our persistent endeavor is to provide an enriching and disciplined atmosphere where every learner is encouraged to pursue excellence.",
+        "principal_name": settings.PRINCIPAL_NAME,
+        "principal_image": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80",
+        "principal_quote": "Every child possesses unique strengths. Our duty as educators is to discover, nurture, and elevate those gifts.",
+        "principal_message": "Welcome to Nav Jyoti Sr. Sec. School. Education here is designed to be joyful, challenging, and deeply transformative.",
+        "hero_headline": "Inspiring Academic Distinction & Moral Integrity",
+        "hero_subheading": "Empowering students in Samalkha with modern learning methodologies, strong moral foundations, and supportive faculty mentorship.",
     }
+    merged = {**defaults, **settings_db}
+    merged["admission_open"] = str(merged.get("admission_open", "true")).lower() == "true"
+    return merged
 
 @router.get("/")
 def get_all_settings_admin(

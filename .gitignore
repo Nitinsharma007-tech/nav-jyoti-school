@@ -46,10 +46,11 @@ htmlcov/
 .env.test.local
 .env.production.local
 
-# Database
+# Database & Local Uploads
 *.sqlite3
 *.db
 uploads/
+Data/
 
 # IDE & OS
 .vscode/
@@ -58,3 +59,7 @@ uploads/
 *.swo
 .DS_Store
 Thumbs.db
+
+# WhatsApp Bridge Session
+.wwebjs_auth/
+.wwebjs_cache/

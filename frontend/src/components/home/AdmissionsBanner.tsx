@@ -1,23 +1,36 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, ArrowRight, CheckCircle, FileText, CalendarCheck, HelpCircle } from 'lucide-react';
-import { defaultSettings } from '../../data/defaultData';
+import { GraduationCap, ArrowRight, CheckCircle, CalendarCheck, HelpCircle } from 'lucide-react';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
+import { FadeInReveal } from '../common/MotionPrimitives';
 
 export const AdmissionsBanner: React.FC = () => {
+  const { settings } = useSchoolSettings();
   return (
-    <section className="py-16 sm:py-20 bg-gradient-to-br from-school-navy via-school-navy-light to-school-navy text-white relative overflow-hidden border-t-4 border-b-4 border-school-gold">
-      {/* Decorative Background Elements */}
-      <div className="absolute right-0 top-0 w-96 h-96 bg-school-gold/10 rounded-full blur-3xl -mr-20 -mt-20"></div>
-      <div className="absolute left-0 bottom-0 w-96 h-96 bg-school-blue/20 rounded-full blur-3xl -ml-20 -mb-20"></div>
+    <section className="py-16 sm:py-24 bg-school-navy-dark text-white relative overflow-hidden border-t-4 border-b-4 border-school-gold">
+      {/* Real Campus Photo Backdrop with High-Contrast Gradient Scrim */}
+      <img
+        src="/images/campus/campus-overview-buses.jpg"
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover opacity-20 scale-105"
+      />
+      <div className="absolute inset-0 bg-gradient-to-br from-school-navy-dark/95 via-school-navy/90 to-school-navy-light/90" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Decorative Glow Elements */}
+      <div className="absolute right-0 top-0 w-96 h-96 bg-school-gold/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+      <div className="absolute left-0 bottom-0 w-96 h-96 bg-school-blue/25 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none" />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           
           {/* Left Column: Heading & Process */}
-          <div className="lg:col-span-7 space-y-6">
+          <FadeInReveal direction="up" className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-school-gold/20 border border-school-gold/40 text-school-gold text-xs font-semibold uppercase tracking-wider">
               <GraduationCap className="w-4 h-4" />
-              <span>Admissions Open • Academic Year {defaultSettings.academic_year}</span>
+              <span>Admissions {settings.admission_open ? 'Open' : 'Info'} • Academic Year {settings.academic_year}</span>
             </div>
 
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-tight">
@@ -67,10 +80,10 @@ export const AdmissionsBanner: React.FC = () => {
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-          </div>
+          </FadeInReveal>
 
           {/* Right Column: Key Admission Criteria Box */}
-          <div className="lg:col-span-5">
+          <FadeInReveal direction="left" delay={0.12} className="lg:col-span-5">
             <div className="bg-white text-school-navy rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-100">
               <h3 className="font-serif text-xl font-bold text-school-navy mb-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                 <span>Admission Desk Information</span>
@@ -106,7 +119,7 @@ export const AdmissionsBanner: React.FC = () => {
                   <CheckCircle className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
                   <div>
                     <span className="font-bold text-school-navy">Official School Email:</span>
-                    <p className="text-slate-600 text-xs break-all">{defaultSettings.email}</p>
+                    <p className="text-slate-600 text-xs break-all">{settings.email}</p>
                   </div>
                 </div>
               </div>
@@ -116,7 +129,7 @@ export const AdmissionsBanner: React.FC = () => {
                 <span>Admissions are granted strictly as per age eligibility and seat availability.</span>
               </div>
             </div>
-          </div>
+          </FadeInReveal>
 
         </div>
       </div>

@@ -6,6 +6,7 @@ from app.models.gallery import GalleryImage
 from app.models.staff import StaffMember
 from app.models.settings import WebsiteSetting, Testimonial
 from app.models.audit import AuditLog
+from app.models.student import Student, FeePayment, ClassFeeStructure, TransportVillage
 
 __all__ = [
     "User",
@@ -17,5 +18,9 @@ __all__ = [
     "StaffMember",
     "WebsiteSetting",
     "Testimonial",
-    "AuditLog"
+    "AuditLog",
+    "Student",
+    "FeePayment",
+    "ClassFeeStructure",
+    "TransportVillage"
 ]

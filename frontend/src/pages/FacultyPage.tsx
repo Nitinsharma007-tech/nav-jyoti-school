@@ -1,9 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { PageBanner } from '../components/common/PageBanner';
 import { Users, BookOpen, GraduationCap, Award, CheckCircle, ShieldCheck } from 'lucide-react';
 import { defaultStaff } from '../data/defaultData';
+import { fetchPublicStaff } from '../services/api';
+import { StaffMember } from '../types';
 
 export const FacultyPage: React.FC = () => {
+  const [staffList, setStaffList] = useState<StaffMember[]>(defaultStaff);
+
+  useEffect(() => {
+    fetchPublicStaff().then((data) => {
+      if (data !== null) setStaffList(data);
+    });
+  }, []);
   return (
     <div>
       <PageBanner
@@ -100,14 +109,39 @@ export const FacultyPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Staff Directory Information Notice */}
-          <div className="p-8 rounded-2xl bg-amber-50/70 border border-amber-200 text-center max-w-3xl mx-auto">
-            <Users className="w-8 h-8 text-school-gold-dark mx-auto mb-2" />
-            <h4 className="font-serif font-bold text-lg text-school-navy">Faculty Profile Registry</h4>
-            <p className="text-xs sm:text-sm text-school-slate mt-1 max-w-xl mx-auto">
-              Faculty profiles and department allotments are maintained and updated directly through the authorized School Administration Portal to ensure accurate credentials and verified designations.
-            </p>
-          </div>
+          {/* Staff Directory */}
+          {staffList.length > 0 ? (
+            <div>
+              <div className="text-center max-w-2xl mx-auto mb-10">
+                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-school-navy">Our Teaching Faculty</h3>
+                <p className="text-sm text-slate-500 mt-2">Verified faculty profiles managed by the school administration.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {staffList.map((member) => (
+                  <div key={member.id} className="p-6 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-4">
+                    <img
+                      src={member.photo_url || '/logo.png'}
+                      alt={member.name}
+                      className="w-16 h-16 rounded-xl object-cover border-2 border-school-gold flex-shrink-0"
+                    />
+                    <div>
+                      <h4 className="font-serif font-bold text-lg text-school-navy">{member.name}</h4>
+                      <p className="text-xs font-semibold text-school-blue">{member.designation}</p>
+                      <p className="text-xs text-slate-500 mt-1">{member.department} • {member.qualification}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="p-8 rounded-2xl bg-amber-50/70 border border-amber-200 text-center max-w-3xl mx-auto">
+              <Users className="w-8 h-8 text-school-gold-dark mx-auto mb-2" />
+              <h4 className="font-serif font-bold text-lg text-school-navy">Faculty Profile Registry</h4>
+              <p className="text-xs sm:text-sm text-school-slate mt-1 max-w-xl mx-auto">
+                Faculty profiles and department allotments are maintained and updated directly through the authorized School Administration Portal.
+              </p>
+            </div>
+          )}
 
         </div>
       </section>

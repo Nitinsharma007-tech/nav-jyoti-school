@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, MapPin, Phone, Clock, ArrowRight, Shield, Heart } from 'lucide-react';
-import { defaultSettings } from '../../data/defaultData';
+import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 
 export const Footer: React.FC = () => {
+  const { settings } = useSchoolSettings();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -21,10 +22,10 @@ export const Footer: React.FC = () => {
               </div>
               <div>
                 <h3 className="font-serif font-bold text-lg text-white leading-tight">
-                  {defaultSettings.school_name}
+                  {settings.school_name}
                 </h3>
                 <p className="text-xs text-school-gold tracking-wider uppercase font-semibold">Samalkha, Karnal</p>
-                <p className="text-[11px] text-slate-300 italic">"Imagine, Participate, Create"</p>
+                <p className="text-[11px] text-slate-300 italic">"{settings.tagline}"</p>
               </div>
             </div>
 
@@ -35,7 +36,7 @@ export const Footer: React.FC = () => {
             <div className="pt-2">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-school-navy-light text-xs text-slate-200 border border-slate-700">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Session {defaultSettings.academic_year} Admissions Open</span>
+                <span>Session {settings.academic_year} {settings.admission_open ? 'Admissions Open' : 'Campus Portal'}</span>
               </div>
             </div>
           </div>
@@ -141,23 +142,23 @@ export const Footer: React.FC = () => {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-school-gold mt-1 flex-shrink-0" />
-                <span className="leading-snug">{defaultSettings.address}</span>
+                <span className="leading-snug">{settings.address}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-school-gold flex-shrink-0" />
-                <a href={`mailto:${defaultSettings.email}`} className="hover:text-school-gold transition-colors break-all">
-                  {defaultSettings.email}
+                <a href={`mailto:${settings.email}`} className="hover:text-school-gold transition-colors break-all">
+                  {settings.email}
                 </a>
               </li>
-              {defaultSettings.phone && (
+              {settings.phone && (
                 <li className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-school-gold flex-shrink-0" />
-                  <span>{defaultSettings.phone}</span>
+                  <span>{settings.phone}</span>
                 </li>
               )}
               <li className="flex items-start gap-2.5 text-xs text-slate-300">
                 <Clock className="w-4 h-4 text-school-gold mt-0.5 flex-shrink-0" />
-                <span>{defaultSettings.office_hours}</span>
+                <span>{settings.office_hours}</span>
               </li>
             </ul>
           </div>
@@ -167,7 +168,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-400">
           <div>
-            © {currentYear} {defaultSettings.school_name}, Samalkha. All rights reserved.
+            © {currentYear} {settings.school_name}, Samalkha. All rights reserved.
           </div>
 
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">

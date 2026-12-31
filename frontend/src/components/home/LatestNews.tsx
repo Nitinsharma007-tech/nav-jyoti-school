@@ -1,20 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, Calendar, ArrowRight, FileText, Pin } from 'lucide-react';
 import { Notice } from '../../types';
 import { defaultNotices } from '../../data/defaultData';
+import { fetchPublicNotices } from '../../services/api';
 import { NoticeModal } from '../common/NoticeModal';
+import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitives';
 
 export const LatestNews: React.FC = () => {
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
-  const notices = defaultNotices.slice(0, 4);
+  const [notices, setNotices] = useState<Notice[]>(defaultNotices.slice(0, 4));
+
+  useEffect(() => {
+    fetchPublicNotices().then((data) => {
+      if (data !== null) setNotices(data.slice(0, 4));
+    });
+  }, []);
 
   return (
     <section className="py-20 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+        <FadeInReveal direction="up" className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold uppercase tracking-wider mb-3">
               <Bell className="w-3.5 h-3.5 text-school-gold" />
@@ -30,20 +38,20 @@ export const LatestNews: React.FC = () => {
 
           <Link
             to="/news"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-colors self-start md:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] rounded-lg bg-school-navy hover:bg-school-blue text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-sm hover:shadow-md self-start md:self-auto"
           >
             <span>View All Notices</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
-        </div>
+        </FadeInReveal>
 
         {/* Notices Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <StaggerGrid key={notices.map((n) => n.id).join(',')} className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {notices.map((notice) => (
+            <StaggerItem key={notice.id}>
             <div
-              key={notice.id}
               onClick={() => setSelectedNotice(notice)}
-              className="group cursor-pointer bg-slate-50 hover:bg-white rounded-xl p-6 border border-slate-200/80 hover:border-school-gold/50 shadow-xs hover:shadow-card transition-all duration-300 flex flex-col justify-between"
+              className="h-full group cursor-pointer bg-slate-50/90 hover:bg-white rounded-2xl p-6 border border-slate-200/80 hover:border-school-gold/60 shadow-xs hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between gap-3 mb-3">
@@ -85,8 +93,9 @@ export const LatestNews: React.FC = () => {
                 )}
               </div>
             </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
 
       </div>
 
