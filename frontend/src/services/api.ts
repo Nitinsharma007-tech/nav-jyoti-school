@@ -413,6 +413,105 @@ export interface SiblingSummary {
   balance_due: number;
 }
 
+export type StudentSortOption = 'roll_asc' | 'roll_desc' | 'name_asc' | 'name_desc' | 'adm_asc' | 'adm_desc';
+
+export function sortStudentList(list: StudentRecord[], sortBy: StudentSortOption): StudentRecord[] {
+  const copy = [...list];
+  const cmp = (a: string, b: string) =>
+    (a || '').localeCompare(b || '', undefined, { numeric: true, sensitivity: 'base' });
+  copy.sort((a, b) => {
+    switch (sortBy) {
+      case 'name_asc':
+        return cmp(a.full_name, b.full_name);
+      case 'name_desc':
+        return cmp(b.full_name, a.full_name);
+      case 'roll_desc':
+        return cmp(b.roll_no, a.roll_no);
+      case 'adm_asc':
+        return cmp(a.admission_no, b.admission_no);
+      case 'adm_desc':
+        return cmp(b.admission_no, a.admission_no);
+      case 'roll_asc':
+      default:
+        return cmp(a.roll_no, b.roll_no);
+    }
+  });
+  return copy;
+}
+
+export function exportStudentsToExcel(list: StudentRecord[], classLabel = 'All'): void {
+  const esc = (v: unknown) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  const headers = [
+    'Sr. No', 'Admission No', 'Roll No', 'Student Name', 'Class', 'Section',
+    "Father's Name", "Mother's Name", 'DOB', 'Gender', 'Phone', 'Father Phone',
+    'Aadhaar No', 'Address', 'Transport Village', 'Tuition Fee', 'Transport Fee',
+    'Dress Fee', 'Admission Fee', 'Additional Charges', 'Previous Year Debt',
+    'Concession', 'Total Fee', 'Total Paid', 'Balance Due', 'Status'
+  ];
+
+  const rowsHtml = list
+    .map((s, idx) => {
+      const cells = [
+        idx + 1,
+        s.admission_no,
+        s.roll_no,
+        s.full_name,
+        s.class_name,
+        s.section,
+        s.father_name,
+        s.mother_name,
+        s.dob,
+        s.gender,
+        s.phone,
+        s.father_phone || '',
+        s.aadhaar_no || '',
+        s.address,
+        s.uses_transport ? (s.village_name || 'Yes') : 'No',
+        s.tuition_fee ?? 0,
+        s.transport_fee ?? 0,
+        s.dress_fee ?? 0,
+        s.admission_fee ?? 0,
+        s.additional_charges ?? 0,
+        s.previous_year_debt ?? 0,
+        s.concession ?? 0,
+        s.annual_fee ?? 0,
+        s.total_paid ?? 0,
+        s.balance_due ?? 0,
+        s.status,
+      ];
+      return `<tr>${cells.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`;
+    })
+    .join('');
+
+  const html = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8" /></head>
+<body>
+  <table border="1">
+    <thead>
+      <tr style="background:#0f2537;color:#ffffff;font-weight:bold;">
+        ${headers.map((h) => `<th>${esc(h)}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeLabel = classLabel.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  a.href = url;
+  a.download = `NavJyoti_${safeLabel}_Students.xls`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export interface StudentRecord {
   id: number;
   admission_no: string;

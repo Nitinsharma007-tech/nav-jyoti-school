@@ -14,6 +14,8 @@ import {
 import { motion } from 'framer-motion';
 import {
   StudentRecord,
+  StudentSortOption,
+  sortStudentList,
   fetchStudents,
   fetchStudentClasses,
   fetchWhatsAppAutoConfig,
@@ -41,6 +43,7 @@ export const PendingNoticesPanel: React.FC<PendingNoticesPanelProps> = ({ onFeed
   const [onlyPending, setOnlyPending] = useState<boolean>(true);
   const [minPendingAmount, setMinPendingAmount] = useState<string>('0');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortBy, setSortBy] = useState<StudentSortOption>('roll_asc');
   const [classStats, setClassStats] = useState<{ total: number; classes: { class_name: string; count: number }[] }>({ total: 0, classes: [] });
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -81,9 +84,10 @@ export const PendingNoticesPanel: React.FC<PendingNoticesPanelProps> = ({ onFeed
       : st.balance_due;
 
   const minThreshold = parseFloat(minPendingAmount) || 0;
-  const visibleStudents = onlyPending
+  const filteredStudents = onlyPending
     ? students.filter((s) => getPendingAmount(s) > minThreshold)
     : students;
+  const visibleStudents = sortStudentList(filteredStudents, sortBy);
 
   const allSelected = visibleStudents.length > 0 && selectedIds.length === visibleStudents.length;
 
@@ -352,15 +356,32 @@ export const PendingNoticesPanel: React.FC<PendingNoticesPanelProps> = ({ onFeed
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full sm:max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student by Name, Roll No, or Phone..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
-            />
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:flex-1">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student by Name, Roll No, or Phone..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 flex-shrink-0">
+              <span className="text-[11px] font-bold uppercase text-slate-500">Sort:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as StudentSortOption)}
+                className="text-xs font-bold text-school-navy bg-transparent focus:outline-none cursor-pointer"
+              >
+                <option value="roll_asc">Roll No (Low → High)</option>
+                <option value="roll_desc">Roll No (High → Low)</option>
+                <option value="name_asc">Name (A → Z)</option>
+                <option value="name_desc">Name (Z → A)</option>
+                <option value="adm_asc">Admission No (Low → High)</option>
+                <option value="adm_desc">Admission No (High → Low)</option>
+              </select>
+            </div>
           </div>
 
           <button

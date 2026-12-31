@@ -28,6 +28,9 @@ import {
   FeePaymentRecord,
   ClassFeeMasterItem,
   TransportVillageItem,
+  StudentSortOption,
+  sortStudentList,
+  exportStudentsToExcel,
   fetchStudents,
   fetchStudentClasses,
   fetchFeeMaster,
@@ -73,6 +76,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const [classStats, setClassStats] = useState<{ total: number; classes: { class_name: string; count: number }[] }>({ total: 0, classes: [] });
   const [selectedClass, setSelectedClass] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortBy, setSortBy] = useState<StudentSortOption>('roll_asc');
   const [loading, setLoading] = useState(false);
 
   // Add / Edit Student modal & Full Profile View
@@ -1684,6 +1688,16 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
               Students Database ({classStats.total} Total)
             </h2>
           </div>
+
+          <button
+            type="button"
+            disabled={students.length === 0}
+            onClick={() => exportStudentsToExcel(sortStudentList(students, sortBy), selectedClass)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Export {selectedClass === 'All' ? 'All' : selectedClass} Excel ({students.length})</span>
+          </button>
         </div>
 
         {/* Class Filter Pills */}
@@ -1713,21 +1727,38 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           ))}
         </div>
 
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by Student Name, Roll No, Admission No, Father's Name, or Phone..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
-          />
+        {/* Search & Sort Bar */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by Student Name, Roll No, Admission No, Father's Name, or Phone..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <div className="flex items-center gap-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 flex-shrink-0">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sort By:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as StudentSortOption)}
+              className="text-xs font-bold text-school-navy bg-transparent focus:outline-none cursor-pointer"
+            >
+              <option value="roll_asc">Roll No (Low → High)</option>
+              <option value="roll_desc">Roll No (High → Low)</option>
+              <option value="name_asc">Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="adm_asc">Admission No (Low → High)</option>
+              <option value="adm_desc">Admission No (High → Low)</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Student Cards Grid */}
-      {loading ? (
+      {/* Student Rows Table */}
+      {loading && students.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center text-sm text-slate-500 border border-slate-200/80">
           Loading student records...
         </div>
@@ -1740,72 +1771,86 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {students.map((st) => (
-            <div
-              key={st.id}
-              className="bg-white rounded-2xl border border-slate-200/80 shadow-card hover:shadow-card-hover transition-all p-5 flex flex-col justify-between gap-4"
-            >
-              <div className="flex items-start gap-4">
-                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border-2 border-school-gold/60 flex-shrink-0 flex items-center justify-center">
-                  {st.photo_url ? (
-                    <img src={st.photo_url} alt={st.full_name} className="w-full h-full object-cover" />
-                  ) : (
-                    <Users className="w-7 h-7 text-slate-400" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-0.5 rounded-full">
-                      {st.class_name} - {st.section}
-                    </span>
-                    <span className="text-xs font-bold text-slate-500">Roll #{st.roll_no}</span>
-                  </div>
-                  <h3 className="font-serif text-lg font-bold text-school-navy truncate mt-1">{st.full_name}</h3>
-                  <p className="text-xs text-slate-500 truncate">Father: {st.father_name || '—'}</p>
-                  <p className="text-xs text-slate-500">Adm: {st.admission_no} • {st.phone || 'No phone'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
-                <div>
-                  <span className="text-slate-500">
-                    {(st.siblings || []).length > 0 ? 'Family Balance: ' : 'Balance: '}
-                  </span>
-                  <span className={`font-bold ${
-                    ((st.siblings || []).length > 0 ? (st.family_balance_due ?? st.balance_due) : st.balance_due) > 0
-                      ? 'text-amber-700'
-                      : 'text-emerald-700'
-                  }`}>
-                    ₹{((st.siblings || []).length > 0 ? (st.family_balance_due ?? st.balance_due) : st.balance_due).toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setProfileStudent(st)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white font-semibold transition-colors cursor-pointer"
-                  >
-                    <UserCheck className="w-3.5 h-3.5 text-school-gold" />
-                    <span>Profile & Docs</span>
-                  </button>
-                  <button
-                    onClick={() => openEditModal(st)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-school-navy font-semibold transition-colors cursor-pointer"
-                    title="Quick Edit"
-                  >
-                    <Edit className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteStudent(st)}
-                    className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white transition-colors cursor-pointer"
-                    title="Delete Student"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="py-3.5 px-4">Student</th>
+                  <th className="py-3.5 px-3">Class</th>
+                  <th className="py-3.5 px-3">Roll No</th>
+                  <th className="py-3.5 px-3">Admission No</th>
+                  <th className="py-3.5 px-3">Phone</th>
+                  <th className="py-3.5 px-3 text-right">Balance</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortStudentList(students, sortBy).map((st) => {
+                  const hasSibs = (st.siblings || []).length > 0;
+                  const bal = hasSibs ? (st.family_balance_due ?? st.balance_due) : st.balance_due;
+                  return (
+                    <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-school-gold/60 flex-shrink-0 flex items-center justify-center">
+                            {st.photo_url ? (
+                              <img src={st.photo_url} alt={st.full_name} className="w-full h-full object-cover" />
+                            ) : (
+                              <Users className="w-4 h-4 text-slate-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-school-navy truncate">{st.full_name}</div>
+                            <div className="text-[11px] text-slate-500 truncate">Father: {st.father_name || '—'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-1 rounded-full">
+                          {st.class_name} ({st.section})
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-bold text-school-navy whitespace-nowrap">{st.roll_no}</td>
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{st.admission_no}</td>
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{st.phone || '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <span className={`font-bold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                          ₹{bal.toLocaleString('en-IN')}
+                        </span>
+                        {hasSibs && <div className="text-[10px] text-slate-400">Family Bal</div>}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setProfileStudent(st)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            <UserCheck className="w-3.5 h-3.5 text-school-gold" />
+                            <span>Profile & Docs</span>
+                          </button>
+                          <button
+                            onClick={() => openEditModal(st)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-school-navy text-xs font-semibold transition-colors cursor-pointer"
+                            title="Quick Edit"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteStudent(st)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white transition-colors cursor-pointer"
+                            title="Delete Student"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

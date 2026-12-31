@@ -6,11 +6,15 @@ import {
   CheckSquare,
   Square,
   GraduationCap,
-  AlertTriangle
+  AlertTriangle,
+  FileSpreadsheet
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
   StudentRecord,
+  StudentSortOption,
+  sortStudentList,
+  exportStudentsToExcel,
   fetchStudents,
   fetchStudentClasses,
   bulkPromoteStudents,
@@ -42,6 +46,7 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
   const [carryForwardDebt, setCarryForwardDebt] = useState<boolean>(true);
   const [classStats, setClassStats] = useState<{ class_name: string; count: number }[]>([]);
   const [students, setStudents] = useState<StudentRecord[]>([]);
+  const [sortBy, setSortBy] = useState<StudentSortOption>('roll_asc');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -157,6 +162,15 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
               Select all or specific students in a class to promote them to the next class at session end, or bulk-delete students.
             </p>
           </div>
+          <button
+            type="button"
+            disabled={students.length === 0}
+            onClick={() => exportStudentsToExcel(sortStudentList(students, sortBy), selectedClass)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Export {selectedClass} Excel ({students.length})</span>
+          </button>
         </div>
 
         {/* Class Pills */}
@@ -199,6 +213,21 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+              <span className="text-[11px] font-bold uppercase text-slate-500">Sort:</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as StudentSortOption)}
+                className="text-xs font-bold text-school-navy bg-transparent focus:outline-none cursor-pointer"
+              >
+                <option value="roll_asc">Roll No (Low → High)</option>
+                <option value="roll_desc">Roll No (High → Low)</option>
+                <option value="name_asc">Name (A → Z)</option>
+                <option value="name_desc">Name (Z → A)</option>
+                <option value="adm_asc">Admission No (Low → High)</option>
+                <option value="adm_desc">Admission No (High → Low)</option>
+              </select>
+            </div>
             <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
               <span className="text-[11px] font-bold uppercase text-slate-500">Promote To:</span>
               <select
@@ -275,7 +304,7 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {students.map((st) => {
+                {sortStudentList(students, sortBy).map((st) => {
                   const checked = selectedIds.includes(st.id);
                   return (
                     <tr

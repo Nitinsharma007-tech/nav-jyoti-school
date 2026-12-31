@@ -14,7 +14,7 @@ from typing import List, Optional, Dict, Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm import Session, object_session, selectinload, joinedload
 from sqlalchemy import func
 
 from app.core.database import get_db
@@ -51,7 +51,10 @@ def _student_totals(st: Student) -> tuple[float, float, float]:
     return annual_fee, total_paid, balance_due
 
 
-def _serialize_student(student: Student) -> Dict[str, Any]:
+def _serialize_student(
+    student: Student,
+    siblings_by_group: Optional[Dict[str, List[Student]]] = None,
+) -> Dict[str, Any]:
     annual_fee, total_paid, balance_due = _student_totals(student)
     opening_paid = float(student.opening_paid or 0.0)
 
@@ -59,15 +62,18 @@ def _serialize_student(student: Student) -> Dict[str, Any]:
     family_total_fee = annual_fee
     family_total_paid = total_paid
     if student.family_group_id:
-        sess = object_session(student)
-        if sess is not None:
+        if siblings_by_group is not None:
+            sibs = [sb for sb in siblings_by_group.get(student.family_group_id, []) if sb.id != student.id]
+        else:
+            sess = object_session(student)
             sibs = (
                 sess.query(Student)
+                .options(selectinload(Student.fee_payments))
                 .filter(Student.family_group_id == student.family_group_id, Student.id != student.id)
                 .order_by(Student.class_name.asc(), Student.roll_no.asc())
                 .all()
-            )
-            for sb in sibs:
+            ) if sess is not None else []
+        for sb in sibs:
                 s_fee, s_paid, s_bal = _student_totals(sb)
                 family_total_fee += s_fee
                 family_total_paid += s_paid
@@ -339,7 +345,7 @@ def list_students(
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
-    query = db.query(Student)
+    query = db.query(Student).options(selectinload(Student.fee_payments))
     if class_name and class_name != "All":
         query = query.filter(Student.class_name == class_name)
     if section and section != "All":
@@ -354,7 +360,20 @@ def list_students(
             | (Student.phone.ilike(term))
         )
     students = query.order_by(Student.class_name.asc(), Student.roll_no.asc()).all()
-    return [_serialize_student(s) for s in students]
+    group_ids = {s.family_group_id for s in students if s.family_group_id}
+    siblings_by_group: Dict[str, List[Student]] = {}
+    if group_ids:
+        all_group_members = (
+            db.query(Student)
+            .options(selectinload(Student.fee_payments))
+            .filter(Student.family_group_id.in_(group_ids))
+            .order_by(Student.class_name.asc(), Student.roll_no.asc())
+            .all()
+        )
+        for m in all_group_members:
+            if m.family_group_id:
+                siblings_by_group.setdefault(m.family_group_id, []).append(m)
+    return [_serialize_student(s, siblings_by_group=siblings_by_group) for s in students]
 
 
 @router.get("/classes")
@@ -383,7 +402,7 @@ def lookup_student_for_fee(
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
-    q = db.query(Student)
+    q = db.query(Student).options(selectinload(Student.fee_payments))
     if class_name and class_name != "All":
         q = q.filter(Student.class_name == class_name)
     if roll_no:
@@ -396,7 +415,20 @@ def lookup_student_for_fee(
             | (Student.admission_no.ilike(term))
         )
     students = q.order_by(Student.class_name.asc(), Student.roll_no.asc()).limit(25).all()
-    return [_serialize_student(s) for s in students]
+    group_ids = {s.family_group_id for s in students if s.family_group_id}
+    siblings_by_group: Dict[str, List[Student]] = {}
+    if group_ids:
+        all_group_members = (
+            db.query(Student)
+            .options(selectinload(Student.fee_payments))
+            .filter(Student.family_group_id.in_(group_ids))
+            .order_by(Student.class_name.asc(), Student.roll_no.asc())
+            .all()
+        )
+        for m in all_group_members:
+            if m.family_group_id:
+                siblings_by_group.setdefault(m.family_group_id, []).append(m)
+    return [_serialize_student(s, siblings_by_group=siblings_by_group) for s in students]
 
 
 @router.get("/sample-csv")
