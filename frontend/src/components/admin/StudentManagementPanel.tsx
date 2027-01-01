@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Users,
+  ArrowLeft,
   Upload,
   FileSpreadsheet,
   Search,
@@ -770,8 +771,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         transition={{ duration: 0.3 }}
         className="space-y-6"
       >
-        {/* Search by Class & Roll No */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
+        {!selectedFeeStudent ? (
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-school-blue mb-1">
@@ -865,7 +866,6 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           {feeLookupResults.length > 0 && (
             <div className="mt-4 border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
               {feeLookupResults.map((st) => {
-                const isSelected = selectedFeeStudent?.id === st.id;
                 return (
                   <div
                     key={st.id}
@@ -892,11 +892,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                           e.stopPropagation();
                           selectFeeStudent(st);
                         }}
-                        className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-school-gold text-school-navy'
-                            : 'bg-school-navy text-white hover:bg-school-blue'
-                        }`}
+                        className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors bg-school-navy text-white hover:bg-school-blue"
                       >
                         Collect Fee
                       </button>
@@ -906,39 +902,33 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
               })}
             </div>
           )}
-        </div>
-
-        {/* Selected Student Fee Entry Modal Dialog */}
-        {selectedFeeStudent && (
-          <div
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
-            onClick={() => setSelectedFeeStudent(null)}
+          </div>
+        ) : (
+          /* Selected Student Fee Entry (Full View — replaces list cleanly) */
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-5xl bg-slate-50 rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4"
-            >
-              <div className="bg-school-navy text-white px-6 py-4 flex items-center justify-between gap-4">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-school-gold">
-                    Fee Collection Counter
-                  </span>
-                  <h3 className="font-serif text-lg font-bold">
-                    {selectedFeeStudent.full_name} • {selectedFeeStudent.class_name} ({selectedFeeStudent.section}) • Roll {selectedFeeStudent.roll_no}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedFeeStudent(null)}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
-                  title="Close"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+            <div className="bg-school-navy text-white px-6 py-4 flex items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-school-gold">
+                  Fee Collection Counter
+                </span>
+                <h3 className="font-serif text-lg font-bold">
+                  {selectedFeeStudent.full_name} • {selectedFeeStudent.class_name} ({selectedFeeStudent.section}) • Roll {selectedFeeStudent.roll_no}
+                </h3>
               </div>
-              <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <button
+                type="button"
+                onClick={() => setSelectedFeeStudent(null)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Student List</span>
+              </button>
+            </div>
+            <div className="p-4 sm:p-6 bg-slate-50/50 grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Student Summary Card */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
               <div className="flex items-center gap-4 pb-4 border-b border-slate-100">
@@ -1255,9 +1245,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   </button>
                 </form>
               </div>
-              </div>
-            </motion.div>
-          </div>
+            </div>
+          </motion.div>
         )}
 
         {/* Recent Fee Receipts Table */}
