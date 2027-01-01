@@ -13,6 +13,7 @@ class Student(Base):
     full_name = Column(String(120), index=True, nullable=False)
     class_name = Column(String(40), index=True, nullable=False)
     section = Column(String(20), default="A", nullable=False)
+    stream = Column(String(80), default="", nullable=True)
     father_name = Column(String(120), nullable=True)
     mother_name = Column(String(120), nullable=True)
     phone = Column(String(30), nullable=True)

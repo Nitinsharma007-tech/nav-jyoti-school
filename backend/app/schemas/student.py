@@ -17,6 +17,7 @@ class StudentBase(BaseModel):
     full_name: str
     class_name: str
     section: str = "A"
+    stream: Optional[str] = ""
     father_name: Optional[str] = ""
     mother_name: Optional[str] = ""
     phone: Optional[str] = ""
@@ -61,6 +62,7 @@ class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
     class_name: Optional[str] = None
     section: Optional[str] = None
+    stream: Optional[str] = None
     father_name: Optional[str] = None
     mother_name: Optional[str] = None
     phone: Optional[str] = None

@@ -536,6 +536,7 @@ export interface StudentRecord {
   blood_group: string;
   category: string;
   previous_school: string;
+  stream?: string;
   documents: StudentDocumentRecord[];
   photo_url: string;
   annual_fee: number;

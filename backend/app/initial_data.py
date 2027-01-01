@@ -34,6 +34,7 @@ def _ensure_student_fee_columns():
         "blood_group": "VARCHAR(15)",
         "category": "VARCHAR(40)",
         "previous_school": "VARCHAR(200)",
+        "stream": "VARCHAR(80) NOT NULL DEFAULT ''",
         "documents_json": "TEXT DEFAULT '[]'",
         "uses_transport": "BOOLEAN NOT NULL DEFAULT FALSE",
         "village_name": "VARCHAR(120)",

@@ -68,6 +68,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     full_name: student.full_name || '',
     class_name: student.class_name || 'Class X',
     section: student.section || 'A',
+    stream: student.stream || '',
     dob: student.dob || '',
     gender: student.gender || 'Male',
     blood_group: student.blood_group || '',
@@ -259,6 +260,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         full_name: form.full_name,
         class_name: form.class_name,
         section: form.section,
+        stream: form.stream,
         dob: form.dob,
         gender: form.gender,
         blood_group: form.blood_group,
@@ -352,6 +354,11 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <span className="px-3 py-1 rounded-full bg-blue-50 text-school-blue text-xs font-bold">
                 {form.class_name} • Sec {form.section}
               </span>
+              {form.stream && (
+                <span className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold">
+                  {form.stream}
+                </span>
+              )}
               <span className="px-3 py-1 rounded-full bg-amber-50 text-school-gold-dark text-xs font-bold">
                 Roll #{form.roll_no}
               </span>
@@ -441,6 +448,20 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 </div>
               </div>
               <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Stream (Class XI / XII or General)</label>
+                <select
+                  value={form.stream}
+                  onChange={(e) => setForm({ ...form, stream: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+                >
+                  <option value="">General / Not Applicable</option>
+                  <option value="Science (Non-Medical / PCM)">Science (Non-Medical / PCM)</option>
+                  <option value="Science (Medical / PCB)">Science (Medical / PCB)</option>
+                  <option value="Commerce">Commerce</option>
+                  <option value="Arts / Humanities">Arts / Humanities</option>
+                </select>
+              </div>
+              <div>
                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
                   <span className="inline-flex items-center gap-1"><CreditCard className="w-3 h-3" /> Aadhaar Number</span>
                 </label>
@@ -477,19 +498,47 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
             </div>
           </div>
 
-          {/* Student Fee Structure & Concession (Editable & Synced Everywhere) */}
+          {/* Upper Fee Dialog: Previous Year / Pending Fee (2026-27) */}
+          <div className="bg-amber-50/40 rounded-2xl border border-amber-200/90 shadow-card p-6 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-200/70">
+              <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2">
+                <IndianRupee className="w-4 h-4 text-amber-600" />
+                <span>Previous Year / Pending Fee (2026–27)</span>
+              </h3>
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                Old Balance
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              Pending balance from the previous / ongoing session. Fee collections before the new session starts will reduce this amount.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold text-amber-800 uppercase mb-1">
+                Pending Fee Amount (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={form.previous_year_debt}
+                onChange={(e) => setForm({ ...form, previous_year_debt: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-sm font-bold text-school-navy"
+              />
+            </div>
+          </div>
+
+          {/* Lower Fee Dialog: Current / New Session Fee (2027-28) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2">
                 <IndianRupee className="w-4 h-4 text-school-gold-dark" />
-                <span>Student Fee Structure & Concession</span>
+                <span>Current Session Fee (2027–28) &amp; Concession</span>
               </h3>
               <button
                 type="button"
                 onClick={handleApplyNewSessionFeeToForm}
                 className="px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
-                + Apply New Session Fee
+                + Apply Master Fee
               </button>
             </div>
 
@@ -582,19 +631,6 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   </div>
                 </>
               )}
-
-              <div>
-                <label className="block text-[11px] font-bold text-amber-700 uppercase mb-1">
-                  Pending Fee (Old / Apr Balance ₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.previous_year_debt}
-                  onChange={(e) => setForm({ ...form, previous_year_debt: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/30 text-sm font-semibold"
-                />
-              </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-emerald-700 uppercase mb-1">Concession (₹)</label>
