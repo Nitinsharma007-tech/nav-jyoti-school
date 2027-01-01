@@ -47,6 +47,7 @@ export const SchoolManagementPanel: React.FC<SchoolManagementPanelProps> = ({
       phone: settingsData.phone ?? liveSettings.phone ?? '',
       office_hours: settingsData.office_hours ?? liveSettings.office_hours ?? '',
       academic_year: settingsData.academic_year ?? liveSettings.academic_year ?? '2026 - 2027',
+      annual_calendar_pdf_url: settingsData.annual_calendar_pdf_url ?? liveSettings.annual_calendar_pdf_url ?? '',
       admission_open: settingsData.admission_open ?? String(liveSettings.admission_open ?? true),
       google_map_embed_url: settingsData.google_map_embed_url ?? liveSettings.google_map_embed_url ?? '',
       hero_headline: settingsData.hero_headline ?? liveSettings.hero_headline ?? '',
@@ -89,16 +90,21 @@ export const SchoolManagementPanel: React.FC<SchoolManagementPanelProps> = ({
     );
   };
 
-  const handleImageUpload = async (field: 'director_image' | 'principal_image', file?: File) => {
+  const handleImageUpload = async (field: 'director_image' | 'principal_image' | 'annual_calendar_pdf_url', file?: File) => {
     if (!file) return;
     setUploadingField(field);
     try {
-      const folder = field === 'director_image' ? 'school_management/director' : 'school_management/principal';
+      const folder =
+        field === 'director_image'
+          ? 'school_management/director'
+          : field === 'principal_image'
+          ? 'school_management/principal'
+          : 'school_management/academics';
       const res = await uploadFile(file, folder);
       handleField(field, res.url);
-      onFeedback('success', 'Photo uploaded. Click Save Changes to publish it to the website.');
+      onFeedback('success', 'File uploaded! Click Save Website Settings to publish it to the website.');
     } catch (err: any) {
-      onFeedback('error', err.message || 'Failed to upload photo.');
+      onFeedback('error', err.message || 'Failed to upload file.');
     } finally {
       setUploadingField(null);
     }
@@ -499,6 +505,42 @@ export const SchoolManagementPanel: React.FC<SchoolManagementPanelProps> = ({
                 />
               </div>
             )}
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Annual Calendar PDF (Shows on Academics → Annual Calendar)
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-bold cursor-pointer transition-colors">
+                <Upload className="w-3.5 h-3.5 text-school-gold" />
+                <span>{uploadingField === 'annual_calendar_pdf_url' ? 'Uploading PDF...' : 'Upload Calendar PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('annual_calendar_pdf_url', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={form.annual_calendar_pdf_url || ''}
+                onChange={(e) => handleField('annual_calendar_pdf_url', e.target.value)}
+                placeholder="Upload a PDF above or paste PDF link..."
+                className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              {form.annual_calendar_pdf_url && (
+                <button
+                  type="button"
+                  onClick={() => handleField('annual_calendar_pdf_url', '')}
+                  className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">

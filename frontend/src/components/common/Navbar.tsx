@@ -8,6 +8,7 @@ export const Navbar: React.FC = () => {
   const { settings } = useSchoolSettings();
   const [isOpen, setIsOpen] = useState(false);
   const [aboutDropdown, setAboutDropdown] = useState(false);
+  const [academicsDropdown, setAcademicsDropdown] = useState(false);
   const [admissionsDropdown, setAdmissionsDropdown] = useState(false);
   const [newsDropdown, setNewsDropdown] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -25,6 +26,7 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     setIsOpen(false);
     setAboutDropdown(false);
+    setAcademicsDropdown(false);
     setAdmissionsDropdown(false);
     setNewsDropdown(false);
   }, [location.pathname]);
@@ -120,14 +122,42 @@ export const Navbar: React.FC = () => {
               </AnimatePresence>
             </div>
 
-            <Link
-              to="/academics"
-              className={`px-3 py-2 rounded-md transition-colors ${
-                isActive('/academics') ? 'text-school-blue font-semibold bg-blue-50/60' : 'text-school-slate hover:text-school-blue hover:bg-slate-50'
-              }`}
+            {/* Academics Dropdown */}
+            <div
+              className="relative"
+              onMouseEnter={() => setAcademicsDropdown(true)}
+              onMouseLeave={() => setAcademicsDropdown(false)}
             >
-              Academics
-            </Link>
+              <button
+                className={`flex items-center gap-1 px-3 py-2 rounded-md transition-colors ${
+                  isParentActive(['/academics'])
+                    ? 'text-school-blue font-semibold bg-blue-50/60'
+                    : 'text-school-slate hover:text-school-blue hover:bg-slate-50'
+                }`}
+              >
+                <span>Academics</span>
+                <ChevronDown className="w-4 h-4" />
+              </button>
+
+              <AnimatePresence>
+                {academicsDropdown && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="absolute left-0 top-full w-56 bg-white/95 backdrop-blur-md rounded-xl shadow-card-hover border border-slate-100 py-2 z-50"
+                  >
+                    <Link to="/academics" className="block px-4 py-2.5 text-sm text-school-slate hover:bg-slate-50 hover:text-school-blue transition-colors">
+                      Academics Overview
+                    </Link>
+                    <Link to="/academics/annual-calendar" className="block px-4 py-2.5 text-sm font-semibold text-school-blue hover:bg-slate-50 transition-colors">
+                      Annual Calendar
+                    </Link>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {/* Admissions Dropdown */}
             <div 
@@ -282,14 +312,11 @@ export const Navbar: React.FC = () => {
             <Link to="/faculty" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50">Faculty & Mentors</Link>
           </div>
 
-          <Link
-            to="/academics"
-            className={`block px-3 py-2.5 rounded-md font-medium text-base ${
-              isActive('/academics') ? 'text-school-blue bg-blue-50 font-semibold' : 'text-school-slate hover:bg-slate-50'
-            }`}
-          >
-            Academics
-          </Link>
+          <div className="border-t border-slate-100 my-1 pt-1">
+            <div className="px-3 py-1 text-xs uppercase tracking-wider text-slate-400 font-bold">Academics</div>
+            <Link to="/academics" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50">Academics Overview</Link>
+            <Link to="/academics/annual-calendar" className="block px-4 py-2 text-sm text-school-blue font-semibold hover:bg-slate-50">Annual Calendar</Link>
+          </div>
 
           <div className="border-t border-slate-100 my-1 pt-1">
             <div className="px-3 py-1 text-xs uppercase tracking-wider text-slate-400 font-bold">Admissions</div>

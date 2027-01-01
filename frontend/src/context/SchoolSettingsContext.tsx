@@ -13,6 +13,7 @@ export interface LiveSchoolSettings {
   google_map_embed_url: string;
   admission_open: boolean;
   academic_year: string;
+  annual_calendar_pdf_url?: string;
   director_name: string;
   director_image: string;
   director_quote: string;
@@ -29,6 +30,7 @@ export interface LiveSchoolSettings {
 const initialSettings: LiveSchoolSettings = {
   ...defaultSettings,
   google_map_embed_url: defaultSettings.google_map_embed_url || '',
+  annual_calendar_pdf_url: '',
   hero_headline: defaultSettings.hero_headline || '',
   hero_subheading: defaultSettings.hero_subheading || '',
   director_name: defaultLeadership.director.name,
