@@ -139,12 +139,12 @@ def delete_student_folder(class_name: str, full_name: str, admission_no: str) ->
             pass
 
 
-def sync_all_storage() -> dict:
-    """Reconcile Neon student records with both local Data/ and Google Drive folders."""
+def sync_local_storage() -> dict:
+    """Fast (<50ms) local Data/ folder reconciliation against Neon student records."""
     from app.core.database import SessionLocal
     from app.models.student import Student
 
-    ensure_base_upload_folders(sync_gdrive=gdrive_enabled())
+    ensure_base_upload_folders(sync_gdrive=False)
     db = SessionLocal()
     try:
         students = db.query(Student).all()
@@ -155,9 +155,8 @@ def sync_all_storage() -> dict:
             stu_seg = f"{sanitize_segment(st.full_name, 'Student')}_{sanitize_segment(st.admission_no, 'Pending')}"
             expected_classes.add(cls_seg)
             expected_students_by_class.setdefault(cls_seg, set()).add(stu_seg)
-            ensure_student_folder(st.class_name, st.full_name, st.admission_no, sync_gdrive=gdrive_enabled())
+            ensure_student_folder(st.class_name, st.full_name, st.admission_no, sync_gdrive=False)
 
-        # Clean up orphaned local folders only when DB has students (safety guard)
         local_root = os.path.join(settings.UPLOAD_DIR, "student_management")
         removed_local = 0
         if len(students) > 0 and os.path.isdir(local_root):
@@ -176,29 +175,82 @@ def sync_all_storage() -> dict:
                         shutil.rmtree(stu_path, ignore_errors=True)
                         removed_local += 1
 
-        # Move orphaned class folders to Google Drive Trash (recoverable, never permanent delete)
-        removed_gdrive = 0
-        if len(students) > 0 and gdrive_enabled():
-            try:
-                from app.core.gdrive import _get_drive_service, FOLDER_MIME
-                service = _get_drive_service()
-                sm_id = ensure_gdrive_folder_path("student_management")
-                res = service.files().list(
-                    q=f"'{sm_id}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
-                    fields="files(id, name)",
-                    pageSize=100,
-                ).execute()
-                for f in res.get("files", []):
-                    if f["name"] != "pending_verification" and f["name"] not in expected_classes:
-                        service.files().update(fileId=f["id"], body={"trashed": True}).execute()
-                        removed_gdrive += 1
-            except Exception:
-                pass
+        return {"students_synced": len(students), "removed_local_orphans": removed_local}
+    finally:
+        db.close()
 
-        return {
-            "students_synced": len(students),
-            "removed_local_orphans": removed_local,
-            "removed_gdrive_orphans": removed_gdrive,
-        }
+
+def sync_all_storage() -> dict:
+    """Reconcile Neon student records with both local Data/ and Google Drive folders (batch-listed)."""
+    from app.core.database import SessionLocal
+    from app.models.student import Student
+
+    local_res = sync_local_storage()
+    if not gdrive_enabled():
+        return {**local_res, "removed_gdrive_orphans": 0}
+
+    db = SessionLocal()
+    try:
+        students = db.query(Student).all()
+        expected_students_by_class: dict[str, set[str]] = {}
+        for st in students:
+            cls_seg = sanitize_segment(st.class_name, "Unassigned")
+            stu_seg = f"{sanitize_segment(st.full_name, 'Student')}_{sanitize_segment(st.admission_no, 'Pending')}"
+            expected_students_by_class.setdefault(cls_seg, set()).add(stu_seg)
+        expected_classes = set(expected_students_by_class.keys())
+
+        removed_gdrive = 0
+        try:
+            from app.core.gdrive import _get_drive_service, _FOLDER_CACHE, FOLDER_MIME
+            service = _get_drive_service()
+            ensure_base_upload_folders(sync_gdrive=True)
+            sm_id = ensure_gdrive_folder_path("student_management")
+
+            # 1 API call to list all class folders in Drive
+            cls_res = service.files().list(
+                q=f"'{sm_id}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
+                fields="files(id, name)",
+                pageSize=200,
+            ).execute()
+            drive_classes = {f["name"]: f["id"] for f in cls_res.get("files", [])}
+            for cname, cid in drive_classes.items():
+                _FOLDER_CACHE[(sm_id, cname)] = cid
+
+            # Move orphaned class folders to Trash (only when DB has students)
+            if len(students) > 0:
+                for cname, cid in drive_classes.items():
+                    if cname != "pending_verification" and cname not in expected_classes:
+                        service.files().update(fileId=cid, body={"trashed": True}).execute()
+                        _FOLDER_CACHE.pop((sm_id, cname), None)
+                        removed_gdrive += 1
+
+            # For each expected class, list its student folders in 1 API call
+            for cls_seg, valid_students in expected_students_by_class.items():
+                cls_id = drive_classes.get(cls_seg) or ensure_gdrive_folder_path(f"student_management/{cls_seg}")
+                stu_res = service.files().list(
+                    q=f"'{cls_id}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
+                    fields="files(id, name)",
+                    pageSize=500,
+                ).execute()
+                drive_students = {f["name"]: f["id"] for f in stu_res.get("files", [])}
+                for sname, sid in drive_students.items():
+                    _FOLDER_CACHE[(cls_id, sname)] = sid
+
+                # Trash orphaned student folders in Drive
+                if len(students) > 0:
+                    for sname, sid in drive_students.items():
+                        if sname not in valid_students:
+                            service.files().update(fileId=sid, body={"trashed": True}).execute()
+                            _FOLDER_CACHE.pop((cls_id, sname), None)
+                            removed_gdrive += 1
+
+                # Create only missing student folders
+                for sname in valid_students:
+                    if sname not in drive_students:
+                        ensure_gdrive_folder_path(f"student_management/{cls_seg}/{sname}")
+        except Exception:
+            pass
+
+        return {**local_res, "removed_gdrive_orphans": removed_gdrive}
     finally:
         db.close()

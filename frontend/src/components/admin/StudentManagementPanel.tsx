@@ -1748,7 +1748,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   const res = await syncAllStorageNow();
                   onFeedback(
                     'success',
-                    `Drive & Data/ Synced (${res.storage.students_synced} student folders, ${res.storage.removed_local_orphans + res.storage.removed_gdrive_orphans} orphan folders cleaned)!`
+                    `Local Data/ synced (${res.storage.students_synced} students, ${res.storage.removed_local_orphans} orphan folders cleaned)! Google Drive & Sheet syncing in background.`
                   );
                 } catch (err: any) {
                   onFeedback('error', err.message || 'Drive sync failed.');

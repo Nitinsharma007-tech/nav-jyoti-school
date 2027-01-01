@@ -1,5 +1,6 @@
 import asyncio
 import os
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,7 +32,15 @@ async def _hourly_storage_sync_loop():
 async def lifespan(app: FastAPI):
     settings.validate_production_security()
     print("Executing startup database initialization...")
-    init_db()
+    for attempt in range(1, 4):
+        try:
+            init_db()
+            break
+        except Exception as exc:
+            if attempt == 3:
+                raise
+            print(f"[Startup DB Retry {attempt}/3] Temporary DB/DNS error: {exc}. Retrying in 2s...")
+            time.sleep(2)
     sync_task = asyncio.create_task(_hourly_storage_sync_loop())
     try:
         yield

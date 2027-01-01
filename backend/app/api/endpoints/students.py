@@ -1198,12 +1198,19 @@ def delete_student(
 
 
 @router.post("/sync-storage")
-def trigger_manual_storage_sync(admin: User = Depends(get_current_active_admin)):
-    """Manually trigger full Neon <-> local Data/ <-> Google Drive & Google Sheets sync."""
-    from app.core.storage import sync_all_storage
-    storage_res = sync_all_storage()
-    sheet_res = sync_fee_sheet(pull_sheet_totals=True)
-    return {"storage": storage_res, "sheet": sheet_res}
+def trigger_manual_storage_sync(
+    background_tasks: BackgroundTasks,
+    admin: User = Depends(get_current_active_admin),
+):
+    """Sync local Data/ folders immediately (<50ms) and run Google Drive + Sheets sync in background."""
+    from app.core.storage import sync_local_storage, sync_all_storage
+    local_res = sync_local_storage()
+    background_tasks.add_task(sync_all_storage)
+    background_tasks.add_task(sync_fee_sheet, True)
+    return {
+        "storage": {**local_res, "removed_gdrive_orphans": 0},
+        "sheet": {"status": "queued"},
+    }
 
 
 @router.post("/sync-fee-sheet")
