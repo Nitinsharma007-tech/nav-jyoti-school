@@ -89,6 +89,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / 12) : 0),
     monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / 12) : 0),
     previous_year_debt: String(student.previous_year_debt ?? 0),
+    additional_charges: student.additional_charges ? String(student.additional_charges) : '',
+    additional_charges_note: student.additional_charges_note || '',
     concession: String(student.concession ?? 0),
     status: student.status || 'Active',
   });
@@ -197,16 +199,17 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const siblingWithConcession = (student.siblings || []).find((sb) => Number(sb.concession || 0) > 0);
   const effectiveConcession = siblingWithConcession ? 0 : (parseFloat(form.concession) || 0);
   const pendingFeeNum = parseFloat(form.previous_year_debt) || 0;
+  const additionalChargesNum = parseFloat(form.additional_charges) || 0;
   const newSessionFeeNum =
     (parseFloat(form.monthly_tuition) || 0) * activeMonths +
     (form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0) +
-    fixedAdmissionFee;
+    fixedAdmissionFee +
+    additionalChargesNum;
   const computedProfileTotalFee = Math.max(
     0,
     newSessionFeeNum +
       pendingFeeNum +
-      (student.dress_fee || 0) +
-      (student.additional_charges || 0) -
+      (student.dress_fee || 0) -
       effectiveConcession
   );
 
@@ -281,6 +284,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         tuition_fee: tuitionAnnual,
         transport_fee: transportAnnual,
         admission_fee: fixedAdmissionFee,
+        additional_charges: additionalChargesNum,
+        additional_charges_note: form.additional_charges_note,
         previous_year_debt: pendingFeeNum,
         concession: effectiveConcession,
         annual_fee: computedProfileTotalFee,
@@ -631,6 +636,33 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   </div>
                 </>
               )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  Additional Charges (Tie / Belt / Batch ₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Leave empty if none"
+                  value={form.additional_charges}
+                  onChange={(e) => setForm({ ...form, additional_charges: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                  Additional Charges Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Tie, Belt, ID Batch"
+                  value={form.additional_charges_note}
+                  onChange={(e) => setForm({ ...form, additional_charges_note: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+              </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-emerald-700 uppercase mb-1">Concession (₹)</label>
