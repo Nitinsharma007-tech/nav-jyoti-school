@@ -586,7 +586,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                     {importFile ? importFile.name : 'Click to select an Excel (.xlsx) or CSV (.csv) file'}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Columns: Admission No, Roll No, Full Name, Class, Section, Father Name, Phone, Annual Fee
+                    Columns: Admission No, Roll No, Full Name, Class, Section, Father Name, Phone, Pending Fee
                   </p>
                   <input
                     type="file"
@@ -707,7 +707,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 {importFile ? importFile.name : 'Click to select an Excel (.xlsx) or CSV (.csv) file'}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Supported columns: Admission No, Roll No, Full Name, Class, Section, Father Name, Mother Name, Phone, Address, Annual Fee
+                Supported columns: Admission No, Roll No, Full Name, Class, Section, Father Name, Mother Name, Phone, Address, Pending Fee
               </p>
               <input
                 type="file"

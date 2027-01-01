@@ -19,6 +19,7 @@ import {
   fetchStudentClasses,
   bulkPromoteStudents,
   bulkDeleteStudents,
+  applyNewSessionFees,
 } from '../../services/api';
 
 interface ClassManagementPanelProps {
@@ -111,6 +112,26 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
       loadData();
     } catch (err: any) {
       onFeedback('error', err.message || 'Promotion failed.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleApplySessionFees = async () => {
+    if (selectedIds.length === 0) {
+      onFeedback('error', 'Select at least one student to apply new session fees.');
+      return;
+    }
+    if (!window.confirm(`Apply new session master fees (on top of existing Pending Fee) for ${selectedIds.length} selected student(s) in ${selectedClass}?`)) {
+      return;
+    }
+    setProcessing(true);
+    try {
+      const res = await applyNewSessionFees(selectedIds);
+      onFeedback('success', `Applied new session fees to ${res.applied} student(s)${res.skipped_already_applied ? ` (${res.skipped_already_applied} already had session fees)` : ''}!`);
+      loadData();
+    } catch (err: any) {
+      onFeedback('error', err.message || 'Failed to apply new session fees.');
     } finally {
       setProcessing(false);
     }
@@ -259,6 +280,16 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
             >
               <ArrowUpRight className="w-4 h-4 text-school-gold" />
               <span>Promote Selected</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleApplySessionFees}
+              disabled={processing || selectedIds.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow cursor-pointer disabled:opacity-50"
+            >
+              <GraduationCap className="w-4 h-4 text-school-gold" />
+              <span>Apply New Session Fees</span>
             </button>
 
             <button

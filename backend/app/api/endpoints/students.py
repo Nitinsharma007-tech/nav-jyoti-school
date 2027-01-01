@@ -254,7 +254,7 @@ HEADER_ALIASES = {
     "address": {"address", "residence", "city"},
     "dob": {"dob", "date_of_birth", "birth_date"},
     "gender": {"gender", "sex"},
-    "annual_fee": {"annual_fee", "total_fee", "fee", "fees", "tuition_fee"},
+    "previous_year_debt": {"pending_fee", "pending_fees", "pending", "previous_year_debt", "old_pending", "arrears", "due_fee", "balance_due", "annual_fee", "total_fee", "fee", "fees"},
     "uses_transport": {"uses_transport", "transport", "bus"},
     "village_name": {"village_name", "village", "route", "bus_stop"},
     "is_new_admission": {"is_new_admission", "new_admission", "admission_type"},
@@ -442,15 +442,15 @@ def download_sample_csv(admin: User = Depends(get_current_active_admin)):
     writer = csv.writer(output)
     writer.writerow([
         "Admission No", "Roll No", "Full Name", "Class", "Section",
-        "Father Name", "Mother Name", "Phone", "Address", "Annual Fee"
+        "Father Name", "Mother Name", "Phone", "Address", "Pending Fee"
     ])
     writer.writerow([
         "NJ-2026-001", "101", "Aarav Sharma", "Class X", "A",
-        "Rajesh Sharma", "Sunita Sharma", "9812345678", "Samalkha, Karnal", "24000"
+        "Rajesh Sharma", "Sunita Sharma", "9812345678", "Samalkha, Karnal", "5000"
     ])
     writer.writerow([
         "NJ-2026-002", "102", "Ananya Verma", "Class X", "A",
-        "Suresh Verma", "Kavita Verma", "9898765432", "Samalkha, Karnal", "24000"
+        "Suresh Verma", "Kavita Verma", "9898765432", "Samalkha, Karnal", "0"
     ])
     output.seek(0)
     return StreamingResponse(
@@ -879,6 +879,31 @@ def bulk_promote_students(
     db.commit()
     background_tasks.add_task(sync_fee_sheet)
     return {"promoted": promoted_count, "target_class": payload.target_class}
+
+
+@router.post("/apply-session-fees")
+def apply_new_session_fees(
+    payload: BulkDeleteRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_active_admin),
+):
+    """Apply new session master fees on top of existing Pending Fee (previous_year_debt) for selected students."""
+    if not payload.student_ids:
+        raise HTTPException(status_code=400, detail="No students selected")
+    students = db.query(Student).filter(Student.id.in_(payload.student_ids)).all()
+    applied = 0
+    skipped_already_applied = 0
+    for st in students:
+        if float(st.tuition_fee or 0.0) > 0.0:
+            skipped_already_applied += 1
+            continue
+        _auto_calculate_student_fee(db, st, preserve_overrides=True)
+        applied += 1
+
+    db.commit()
+    background_tasks.add_task(sync_fee_sheet)
+    return {"applied": applied, "skipped_already_applied": skipped_already_applied}
 
 
 @router.post("/bulk-delete")
@@ -1323,6 +1348,11 @@ async def import_students_file(
         except ValueError:
             concession_val = 0.0
 
+        try:
+            pending_fee_val = float(re.sub(r"[^\d.]", "", data.get("previous_year_debt", "") or "0") or "0")
+        except ValueError:
+            pending_fee_val = 0.0
+
         uses_tr_raw = data.get("uses_transport", "").strip().lower()
         vil_name = data.get("village_name", "").strip()
         uses_tr = uses_tr_raw in {"yes", "true", "1", "y"} or bool(vil_name)
@@ -1346,10 +1376,14 @@ async def import_students_file(
             uses_transport=uses_tr,
             village_name=vil_name,
             is_new_admission=is_new_adm,
+            tuition_fee=0.0,
+            transport_fee=0.0,
+            admission_fee=0.0,
+            previous_year_debt=pending_fee_val,
             concession=concession_val,
+            annual_fee=max(0.0, pending_fee_val - concession_val),
             status=data.get("status") or "Active",
         )
-        _auto_calculate_student_fee(db, student)
         db.add(student)
         ensure_student_folder(student.class_name, student.full_name, student.admission_no)
         created += 1

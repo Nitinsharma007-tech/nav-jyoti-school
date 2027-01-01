@@ -87,6 +87,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     is_new_admission: Boolean(student.is_new_admission),
     monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / 12) : 0),
     monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / 12) : 0),
+    previous_year_debt: String(student.previous_year_debt ?? 0),
     concession: String(student.concession ?? 0),
     status: student.status || 'Active',
   });
@@ -100,7 +101,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         const months = clsRule?.annual_months ?? 12;
         setForm((prev) => ({
           ...prev,
-          monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / months) : (clsRule?.monthly_fee ?? 0)),
+          monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / months) : 0),
           monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / months) : 0),
         }));
       })
@@ -194,16 +195,29 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     : 0;
   const siblingWithConcession = (student.siblings || []).find((sb) => Number(sb.concession || 0) > 0);
   const effectiveConcession = siblingWithConcession ? 0 : (parseFloat(form.concession) || 0);
+  const pendingFeeNum = parseFloat(form.previous_year_debt) || 0;
+  const newSessionFeeNum =
+    (parseFloat(form.monthly_tuition) || 0) * activeMonths +
+    (form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0) +
+    fixedAdmissionFee;
   const computedProfileTotalFee = Math.max(
     0,
-    (parseFloat(form.monthly_tuition) || 0) * activeMonths +
-      (form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0) +
-      fixedAdmissionFee +
+    newSessionFeeNum +
+      pendingFeeNum +
       (student.dress_fee || 0) +
-      (student.additional_charges || 0) +
-      (student.previous_year_debt || 0) -
+      (student.additional_charges || 0) -
       effectiveConcession
   );
+
+  const handleApplyNewSessionFeeToForm = () => {
+    const clsRule = classMaster.find((c) => c.class_name === form.class_name);
+    const vil = villages.find((v) => v.village_name === form.village_name);
+    setForm((prev) => ({
+      ...prev,
+      monthly_tuition: String(clsRule?.monthly_fee ?? 0),
+      monthly_transport: prev.uses_transport && vil ? String(vil.monthly_fee ?? 0) : prev.monthly_transport,
+    }));
+  };
 
   const handleLinkSibling = async () => {
     const target = sibClassStudents.find((s) => String(s.id) === selectedSibId);
@@ -265,6 +279,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         tuition_fee: tuitionAnnual,
         transport_fee: transportAnnual,
         admission_fee: fixedAdmissionFee,
+        previous_year_debt: pendingFeeNum,
         concession: effectiveConcession,
         annual_fee: computedProfileTotalFee,
         status: form.status,
@@ -464,10 +479,19 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
           {/* Student Fee Structure & Concession (Editable & Synced Everywhere) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
-            <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2 pb-3 border-b border-slate-100">
-              <IndianRupee className="w-4 h-4 text-school-gold-dark" />
-              <span>Student Fee Structure & Concession</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <h3 className="font-serif text-lg font-bold text-school-navy flex items-center gap-2">
+                <IndianRupee className="w-4 h-4 text-school-gold-dark" />
+                <span>Student Fee Structure & Concession</span>
+              </h3>
+              <button
+                type="button"
+                onClick={handleApplyNewSessionFeeToForm}
+                className="px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                + Apply New Session Fee
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {isAdmissionEligible ? (
@@ -560,6 +584,19 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               )}
 
               <div>
+                <label className="block text-[11px] font-bold text-amber-700 uppercase mb-1">
+                  Pending Fee (Old / Apr Balance ₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.previous_year_debt}
+                  onChange={(e) => setForm({ ...form, previous_year_debt: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/30 text-sm font-semibold"
+                />
+              </div>
+
+              <div>
                 <label className="block text-[11px] font-bold text-emerald-700 uppercase mb-1">Concession (₹)</label>
                 <input
                   type="number"
@@ -580,9 +617,14 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 )}
               </div>
 
-              <div className="p-3 rounded-xl bg-school-navy text-white flex items-center justify-between">
-                <span className="text-xs text-slate-300 font-semibold">Total Annual Fee:</span>
-                <span className="text-lg font-bold text-school-gold">₹{computedProfileTotalFee.toLocaleString('en-IN')}</span>
+              <div className="p-3 rounded-xl bg-school-navy text-white space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-slate-300">
+                  <span>Pending Fee: ₹{pendingFeeNum.toLocaleString('en-IN')} + New Session: ₹{newSessionFeeNum.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-300 font-semibold">Total Payable Fee:</span>
+                  <span className="text-lg font-bold text-school-gold">₹{computedProfileTotalFee.toLocaleString('en-IN')}</span>
+                </div>
               </div>
             </div>
           </div>

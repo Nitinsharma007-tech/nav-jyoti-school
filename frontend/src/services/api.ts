@@ -864,6 +864,21 @@ export async function bulkPromoteStudents(
   return await res.json();
 }
 
+export async function applyNewSessionFees(
+  studentIds: number[]
+): Promise<{ applied: number; skipped_already_applied: number }> {
+  const res = await fetch(`${API_BASE}/students/apply-session-fees`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ student_ids: studentIds }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to apply new session fees');
+  }
+  return await res.json();
+}
+
 export async function bulkDeleteStudents(studentIds: number[]): Promise<{ deleted: number }> {
   const res = await fetch(`${API_BASE}/students/bulk-delete`, {
     method: 'POST',
