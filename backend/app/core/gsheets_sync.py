@@ -117,20 +117,20 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
         if st.family_group_id:
             family_groups.setdefault(st.family_group_id, []).append(st)
 
-    family_balance_map: Dict[str, float] = {}
+    family_totals_map: Dict[str, tuple[float, float, float]] = {}
     for gid, members in family_groups.items():
         fam_fee = sum(float(m.annual_fee or 0.0) for m in members)
         fam_paid = sum(
             float(m.opening_paid or 0.0) + sum(float(p.amount_paid or 0.0) for p in (m.fee_payments or []))
             for m in members
         )
-        family_balance_map[gid] = max(0.0, fam_fee - fam_paid)
+        family_totals_map[gid] = (fam_fee, fam_paid, max(0.0, fam_fee - fam_paid))
 
     header = [
         "Class", "Section", "Roll No", "Admission No", "Student Name",
         "Father's Name", "Phone", "Total Fee (INR)", "Opening Paid (INR)",
         *[label for _, label in MONTH_COLUMNS],
-        "Total Paid (INR)", "Net Balance Left (INR)", "Family Balance Left (INR)", "Status",
+        "Total Paid (INR)", "Net Balance Left (INR)", "Status",
     ]
 
     rows: List[List[object]] = [header]
@@ -148,11 +148,11 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
         total_paid = opening + receipts_paid
         annual_fee = float(st.annual_fee or 0.0)
         balance_left = max(0.0, annual_fee - total_paid)
-        family_balance_left = (
-            family_balance_map[st.family_group_id]
-            if st.family_group_id and st.family_group_id in family_balance_map
-            else balance_left
-        )
+
+        if st.family_group_id and st.family_group_id in family_totals_map:
+            display_total_fee, display_total_paid, display_balance_left = family_totals_map[st.family_group_id]
+        else:
+            display_total_fee, display_total_paid, display_balance_left = annual_fee, total_paid, balance_left
 
         rows.append([
             st.class_name,
@@ -162,12 +162,11 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
             st.full_name,
             st.father_name or "",
             st.phone or "",
-            annual_fee,
+            display_total_fee,
             opening,
             *[month_totals[m] for m, _ in MONTH_COLUMNS],
-            total_paid,
-            balance_left,
-            family_balance_left,
+            display_total_paid,
+            display_balance_left,
             st.status or "Active",
         ])
     return rows, len(students)
@@ -197,8 +196,13 @@ def _pull_total_fee_from_sheet(db, sheets_svc, spreadsheet_id: str) -> int:
     all_students: List[Student] = db.query(Student).all()
     by_adm = {s.admission_no.strip(): s for s in all_students if s.admission_no}
     by_cls_roll = {(s.class_name.strip(), s.roll_no.strip()): s for s in all_students}
+    fam_fee_map: Dict[str, float] = {}
+    for s in all_students:
+        if s.family_group_id:
+            fam_fee_map[s.family_group_id] = fam_fee_map.get(s.family_group_id, 0.0) + float(s.annual_fee or 0.0)
 
     updated = 0
+    processed_families = set()
     for row in sheet_rows:
         if len(row) < 8:
             continue
@@ -219,7 +223,18 @@ def _pull_total_fee_from_sheet(db, sheets_svc, spreadsheet_id: str) -> int:
         if not student:
             continue
 
-        if abs(sheet_total_fee - float(student.annual_fee or 0.0)) > 0.01:
+        if student.family_group_id and student.family_group_id in fam_fee_map:
+            gid = student.family_group_id
+            if gid in processed_families:
+                continue
+            current_fam_fee = fam_fee_map[gid]
+            if abs(sheet_total_fee - current_fam_fee) > 0.01:
+                delta = sheet_total_fee - current_fam_fee
+                student.annual_fee = max(0.0, float(student.annual_fee or 0.0) + delta)
+                fam_fee_map[gid] = sheet_total_fee
+                processed_families.add(gid)
+                updated += 1
+        elif abs(sheet_total_fee - float(student.annual_fee or 0.0)) > 0.01:
             student.annual_fee = sheet_total_fee
             updated += 1
 
