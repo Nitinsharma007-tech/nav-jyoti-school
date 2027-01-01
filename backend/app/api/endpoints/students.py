@@ -1388,10 +1388,11 @@ async def import_students_file(
             status=data.get("status") or "Active",
         )
         db.add(student)
-        ensure_student_folder(student.class_name, student.full_name, student.admission_no)
         created += 1
 
     db.commit()
+    from app.core.storage import sync_all_storage
+    background_tasks.add_task(sync_all_storage)
     background_tasks.add_task(sync_fee_sheet)
     return {
         "created": created,
