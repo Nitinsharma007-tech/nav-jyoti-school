@@ -233,7 +233,11 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     : 0;
   const siblingWithConcession = (student.siblings || []).find((sb) => Number(sb.concession || 0) > 0);
   const effectiveConcession = siblingWithConcession ? 0 : (parseFloat(form.concession) || 0);
-  const pendingFeeNum = parseFloat(form.previous_year_debt) || 0;
+  const siblingWithPending = (student.siblings || []).find((sb) => Number(sb.previous_year_debt || 0) > 0);
+  const pendingFeeNum = siblingWithPending ? 0 : (parseFloat(form.previous_year_debt) || 0);
+  const displayFamilyPendingNum = siblingWithPending
+    ? Number(siblingWithPending.previous_year_debt || 0)
+    : pendingFeeNum;
   const additionalChargesNum = parseFloat(form.additional_charges) || 0;
   const rawNewSessionFeeNum =
     (parseFloat(form.monthly_tuition) || 0) * activeMonths +
@@ -564,10 +568,20 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               <input
                 type="number"
                 min="0"
-                value={form.previous_year_debt}
+                disabled={Boolean(siblingWithPending)}
+                value={siblingWithPending ? String(siblingWithPending.previous_year_debt ?? 0) : form.previous_year_debt}
                 onChange={(e) => setForm({ ...form, previous_year_debt: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white text-sm font-bold text-school-navy"
+                className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold ${
+                  siblingWithPending
+                    ? 'border-amber-200 bg-amber-100/60 text-amber-900 cursor-not-allowed'
+                    : 'border-amber-300 bg-white text-school-navy'
+                }`}
               />
+              {siblingWithPending && (
+                <p className="text-[11px] text-amber-800 mt-1.5 font-medium">
+                  Synced from sibling <strong>{siblingWithPending.full_name}</strong> (₹{Number(siblingWithPending.previous_year_debt || 0).toLocaleString('en-IN')}). Locked here so family pending fee is not counted twice.
+                </p>
+              )}
             </div>
           </div>
 
@@ -755,7 +769,11 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 
               <div className="p-3 rounded-xl bg-school-navy text-white space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-slate-300">
-                  <span>Pending Fee: ₹{pendingFeeNum.toLocaleString('en-IN')} + New Session: ₹{newSessionFeeNum.toLocaleString('en-IN')}</span>
+                  <span>
+                    {siblingWithPending
+                      ? `Pending (on ${siblingWithPending.full_name}): ₹${displayFamilyPendingNum.toLocaleString('en-IN')} + Self New Session: ₹${newSessionFeeNum.toLocaleString('en-IN')}`
+                      : `Pending Fee: ₹${pendingFeeNum.toLocaleString('en-IN')} + New Session: ₹${newSessionFeeNum.toLocaleString('en-IN')}`}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-300 font-semibold">Total Payable Fee:</span>

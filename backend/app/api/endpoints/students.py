@@ -1239,6 +1239,26 @@ def _ensure_single_family_concession(db: Session, student: Student, new_concessi
         )
 
 
+def _ensure_single_family_pending_debt(db: Session, student: Student, new_pending: float) -> None:
+    """Enforce that at most one sibling in a family group holds the shared previous_year_debt."""
+    if float(new_pending or 0.0) <= 0 or not student.family_group_id:
+        return
+    sib_with_pending = (
+        db.query(Student)
+        .filter(
+            Student.family_group_id == student.family_group_id,
+            Student.id != student.id,
+            Student.previous_year_debt > 0,
+        )
+        .first()
+    )
+    if sib_with_pending:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Pending fee (₹{int(sib_with_pending.previous_year_debt)}) is already recorded on sibling {sib_with_pending.full_name}. Edit it on {sib_with_pending.full_name}'s profile to avoid doubling.",
+        )
+
+
 @router.put("/{student_id}", response_model=StudentResponse)
 def update_student(
     student_id: int,
@@ -1258,6 +1278,9 @@ def update_student(
 
     if "concession" in update_data:
         _ensure_single_family_concession(db, student, float(update_data["concession"] or 0.0))
+
+    if "previous_year_debt" in update_data:
+        _ensure_single_family_pending_debt(db, student, float(update_data["previous_year_debt"] or 0.0))
 
     new_adm = update_data.get("admission_no", student.admission_no)
     new_cls = update_data.get("class_name", student.class_name)
@@ -1499,6 +1522,7 @@ def update_student_fee_structure(
         raise HTTPException(status_code=404, detail="Student not found")
 
     _ensure_single_family_concession(db, student, payload.concession)
+    _ensure_single_family_pending_debt(db, student, payload.previous_year_debt)
 
     student.tuition_fee = payload.tuition_fee
     student.transport_fee = payload.transport_fee
