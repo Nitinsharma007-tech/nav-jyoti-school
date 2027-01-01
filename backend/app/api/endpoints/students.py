@@ -1198,7 +1198,19 @@ def create_student(
     docs = data.pop("documents", [])
     data["documents_json"] = json.dumps(docs)
     student = Student(**data)
-    _auto_calculate_student_fee(db, student, preserve_overrides=True)
+    if "tuition_fee" in update_data or "annual_fee" in update_data:
+        student.annual_fee = max(
+            0.0,
+            float(student.tuition_fee or 0.0)
+            + float(student.transport_fee or 0.0)
+            + float(student.dress_fee or 0.0)
+            + float(student.admission_fee or 0.0)
+            + float(student.additional_charges or 0.0)
+            + float(student.previous_year_debt or 0.0)
+            - float(student.concession or 0.0),
+        )
+    else:
+        _auto_calculate_student_fee(db, student, preserve_overrides=True)
     db.add(student)
     db.commit()
     db.refresh(student)
@@ -1283,7 +1295,19 @@ def update_student(
         student.photo_url or "",
         student.documents_json or "[]",
     )
-    _auto_calculate_student_fee(db, student, preserve_overrides=True)
+    if "tuition_fee" in update_data or "annual_fee" in update_data:
+        student.annual_fee = max(
+            0.0,
+            float(student.tuition_fee or 0.0)
+            + float(student.transport_fee or 0.0)
+            + float(student.dress_fee or 0.0)
+            + float(student.admission_fee or 0.0)
+            + float(student.additional_charges or 0.0)
+            + float(student.previous_year_debt or 0.0)
+            - float(student.concession or 0.0),
+        )
+    else:
+        _auto_calculate_student_fee(db, student, preserve_overrides=True)
     db.commit()
     db.refresh(student)
     background_tasks.add_task(sync_fee_sheet)
