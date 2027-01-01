@@ -154,6 +154,9 @@ export const Navbar: React.FC = () => {
                     <Link to="/academics/annual-calendar" className="block px-4 py-2.5 text-sm font-semibold text-school-blue hover:bg-slate-50 transition-colors">
                       Annual Calendar
                     </Link>
+                    <Link to="/academics/achievers" className="block px-4 py-2.5 text-sm font-semibold text-school-gold-dark hover:bg-slate-50 transition-colors">
+                      Meritorious Students
+                    </Link>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -316,6 +319,7 @@ export const Navbar: React.FC = () => {
             <div className="px-3 py-1 text-xs uppercase tracking-wider text-slate-400 font-bold">Academics</div>
             <Link to="/academics" className="block px-4 py-2 text-sm text-school-slate hover:bg-slate-50">Academics Overview</Link>
             <Link to="/academics/annual-calendar" className="block px-4 py-2 text-sm text-school-blue font-semibold hover:bg-slate-50">Annual Calendar</Link>
+            <Link to="/academics/achievers" className="block px-4 py-2 text-sm text-school-gold-dark font-semibold hover:bg-slate-50">Meritorious Students</Link>
           </div>
 
           <div className="border-t border-slate-100 my-1 pt-1">

@@ -17,6 +17,7 @@ import { VisionMissionPage } from './pages/VisionMissionPage';
 import { FacultyPage } from './pages/FacultyPage';
 import { AcademicsPage } from './pages/AcademicsPage';
 import { AnnualCalendarPage } from './pages/AnnualCalendarPage';
+import { MeritoriousStudentsPage } from './pages/MeritoriousStudentsPage';
 import { FacilitiesPage } from './pages/FacilitiesPage';
 import { AdmissionProcedurePage } from './pages/AdmissionProcedurePage';
 import { AdmissionEnquiryPage } from './pages/AdmissionEnquiryPage';
@@ -67,6 +68,7 @@ const AppLayout: React.FC = () => {
           {/* Academics */}
           <Route path="/academics" element={<AcademicsPage />} />
           <Route path="/academics/annual-calendar" element={<AnnualCalendarPage />} />
+          <Route path="/academics/achievers" element={<MeritoriousStudentsPage />} />
 
           {/* Facilities */}
           <Route path="/facilities" element={<FacilitiesPage />} />

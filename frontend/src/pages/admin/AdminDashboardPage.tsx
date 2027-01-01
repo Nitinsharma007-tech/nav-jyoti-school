@@ -28,7 +28,8 @@ import {
   Layers,
   FolderKanban,
   UserPlus,
-  MessageCircle
+  MessageCircle,
+  Trophy
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -58,6 +59,7 @@ import {
   getCurrentAdmin,
 } from '../../services/api';
 import { SchoolManagementPanel } from '../../components/admin/SchoolManagementPanel';
+import { AchieversManagementPanel } from '../../components/admin/AchieversManagementPanel';
 import { StudentManagementPanel } from '../../components/admin/StudentManagementPanel';
 import { ReportManagementPanel } from '../../components/admin/ReportManagementPanel';
 import { FeeMasterPanel } from '../../components/admin/FeeMasterPanel';
@@ -73,6 +75,7 @@ type AdminTab =
   | 'events'
   | 'gallery'
   | 'staff'
+  | 'achievers'
   | 'add-student'
   | 'students-directory'
   | 'students-profiles'
@@ -312,6 +315,7 @@ export const AdminDashboardPage: React.FC = () => {
         { id: 'events' as AdminTab, label: 'Events & Activities', icon: Calendar },
         { id: 'gallery' as AdminTab, label: 'Campus Gallery', icon: Camera },
         { id: 'staff' as AdminTab, label: 'Faculty & Staff', icon: Users },
+        { id: 'achievers' as AdminTab, label: 'Meritorious Students', icon: Trophy },
       ],
     },
     {
@@ -661,6 +665,14 @@ export const AdminDashboardPage: React.FC = () => {
           {activeTab === 'school-leadership' && (
             <SchoolManagementPanel
               mode="leadership"
+              settingsData={settingsData}
+              onSettingsChange={setSettingsData}
+              onFeedback={showNotification}
+            />
+          )}
+
+          {activeTab === 'achievers' && (
+            <AchieversManagementPanel
               settingsData={settingsData}
               onSettingsChange={setSettingsData}
               onFeedback={showNotification}
