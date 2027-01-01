@@ -68,6 +68,12 @@ def init_db():
             db.add(admin_user)
             db.commit()
             print("Superadmin user created.")
+        elif settings.ENVIRONMENT.lower() == "production":
+            from app.core.security import verify_password
+            if not verify_password(settings.ADMIN_PASSWORD, admin.hashed_password):
+                print(f"Syncing superadmin password for ({settings.ADMIN_USERNAME}) in production...")
+                admin.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
+                db.commit()
 
         # Seed initial website settings
         initial_settings = {
