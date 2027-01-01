@@ -1120,6 +1120,26 @@ def create_student(
     return _serialize_student(student)
 
 
+def _ensure_single_family_concession(db: Session, student: Student, new_concession: float) -> None:
+    """Enforce that at most one sibling in a family group holds an annual profile concession."""
+    if float(new_concession or 0.0) <= 0 or not student.family_group_id:
+        return
+    sib_with_concession = (
+        db.query(Student)
+        .filter(
+            Student.family_group_id == student.family_group_id,
+            Student.id != student.id,
+            Student.concession > 0,
+        )
+        .first()
+    )
+    if sib_with_concession:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Concession is already applied on sibling {sib_with_concession.full_name}. Only one sibling in a family can have an annual concession.",
+        )
+
+
 @router.put("/{student_id}", response_model=StudentResponse)
 def update_student(
     student_id: int,
@@ -1136,6 +1156,9 @@ def update_student(
     if "documents" in update_data:
         docs = update_data.pop("documents")
         update_data["documents_json"] = json.dumps(docs or [])
+
+    if "concession" in update_data:
+        _ensure_single_family_concession(db, student, float(update_data["concession"] or 0.0))
 
     new_adm = update_data.get("admission_no", student.admission_no)
     new_cls = update_data.get("class_name", student.class_name)
@@ -1353,6 +1376,8 @@ def update_student_fee_structure(
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
 
+    _ensure_single_family_concession(db, student, payload.concession)
+
     student.tuition_fee = payload.tuition_fee
     student.transport_fee = payload.transport_fee
     student.dress_fee = payload.dress_fee
@@ -1418,6 +1443,12 @@ def link_sibling(
     sibling = q.first()
     if not sibling:
         raise HTTPException(status_code=404, detail="Matching sibling student not found in database.")
+
+    if float(student.concession or 0.0) > 0 and float(sibling.concession or 0.0) > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Both {student.full_name} and {sibling.full_name} already have an annual concession. Remove concession from one sibling before linking.",
+        )
 
     group_id = student.family_group_id or sibling.family_group_id or f"FAM-{uuid.uuid4().hex[:8].upper()}"
     old_sib_group = sibling.family_group_id

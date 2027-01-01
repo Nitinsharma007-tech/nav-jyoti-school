@@ -192,6 +192,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const fixedAdmissionFee = (form.is_new_admission && isAdmissionEligible)
     ? (activeClsRule?.admission_charge ?? 0)
     : 0;
+  const siblingWithConcession = (student.siblings || []).find((sb) => Number(sb.concession || 0) > 0);
+  const effectiveConcession = siblingWithConcession ? 0 : (parseFloat(form.concession) || 0);
   const computedProfileTotalFee = Math.max(
     0,
     (parseFloat(form.monthly_tuition) || 0) * activeMonths +
@@ -200,7 +202,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
       (student.dress_fee || 0) +
       (student.additional_charges || 0) +
       (student.previous_year_debt || 0) -
-      (parseFloat(form.concession) || 0)
+      effectiveConcession
   );
 
   const handleLinkSibling = async () => {
@@ -263,7 +265,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         tuition_fee: tuitionAnnual,
         transport_fee: transportAnnual,
         admission_fee: fixedAdmissionFee,
-        concession: parseFloat(form.concession) || 0,
+        concession: effectiveConcession,
         annual_fee: computedProfileTotalFee,
         status: form.status,
         documents,
@@ -562,10 +564,20 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={form.concession}
+                  disabled={Boolean(siblingWithConcession)}
+                  value={siblingWithConcession ? '0' : form.concession}
                   onChange={(e) => setForm({ ...form, concession: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/30 text-sm font-semibold"
+                  className={`w-full px-3.5 py-2 rounded-xl border text-sm font-semibold ${
+                    siblingWithConcession
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-emerald-200 bg-emerald-50/30'
+                  }`}
                 />
+                {siblingWithConcession && (
+                  <p className="text-[11px] text-amber-700 mt-1 font-medium">
+                    Not applicable: annual concession (₹{Number(siblingWithConcession.concession || 0).toLocaleString('en-IN')}) is already applied on sibling {siblingWithConcession.full_name}.
+                  </p>
+                )}
               </div>
 
               <div className="p-3 rounded-xl bg-school-navy text-white flex items-center justify-between">
