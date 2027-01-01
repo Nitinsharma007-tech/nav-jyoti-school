@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import boto3
 from botocore.config import Config as BotoConfig
@@ -24,6 +25,28 @@ router = APIRouter()
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_DOC_EXTENSIONS = {".pdf", ".doc", ".docx"}
 ALLOWED_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS.union(ALLOWED_DOC_EXTENSIONS)
+
+
+def _validate_file_magic(ext_lower: str, contents: bytes) -> bool:
+    if len(contents) < 4:
+        return False
+    if ext_lower in {".jpg", ".jpeg"}:
+        return contents.startswith(b"\xff\xd8\xff")
+    if ext_lower == ".png":
+        return contents.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext_lower == ".webp":
+        return contents[:4] == b"RIFF" and contents[8:12] == b"WEBP"
+    if ext_lower == ".pdf":
+        return contents.startswith(b"%PDF-")
+    if ext_lower == ".docx":
+        return contents.startswith(b"PK\x03\x04")
+    if ext_lower == ".doc":
+        return contents.startswith(b"\xd0\xcf\x11\xe0")
+    return False
+
+
+def _safe_header_filename(name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9._ -]+", "_", name or "file")[:120]
 
 
 def _r2_enabled() -> bool:
@@ -97,12 +120,17 @@ async def upload_file(
             detail=f"File extension '{ext_lower}' not allowed. Allowed formats: {', '.join(ALLOWED_EXTENSIONS)}"
         )
 
-    # Read and validate size
+    # Read and validate size and magic bytes
     contents = await file.read()
     if len(contents) > settings.MAX_UPLOAD_SIZE:
         raise HTTPException(
             status_code=400,
             detail=f"File size exceeds maximum allowed limit of {settings.MAX_UPLOAD_SIZE // (1024 * 1024)} MB."
+        )
+    if not _validate_file_magic(ext_lower, contents):
+        raise HTTPException(
+            status_code=400,
+            detail=f"File contents do not match '{ext_lower}' format."
         )
 
     # Enforce 14 GB storage limit before saving
@@ -199,7 +227,7 @@ def serve_public_gdrive_file(file_id: str):
         return Response(
             content=data,
             media_type=mime_type,
-            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+            headers={"Content-Disposition": f'inline; filename="{_safe_header_filename(filename)}"'},
         )
     except Exception as exc:
         raise HTTPException(status_code=404, detail=f"File not found in Google Drive: {exc}")
@@ -225,7 +253,7 @@ def serve_private_gdrive_file(
         return Response(
             content=data,
             media_type=mime_type,
-            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+            headers={"Content-Disposition": f'inline; filename="{_safe_header_filename(filename)}"'},
         )
     except Exception as exc:
         raise HTTPException(status_code=404, detail=f"File not found in Google Drive: {exc}")

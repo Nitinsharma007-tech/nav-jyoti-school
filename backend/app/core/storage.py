@@ -157,13 +157,13 @@ def sync_all_storage() -> dict:
             expected_students_by_class.setdefault(cls_seg, set()).add(stu_seg)
             ensure_student_folder(st.class_name, st.full_name, st.admission_no, sync_gdrive=gdrive_enabled())
 
-        # Clean up orphaned local folders in Data/student_management
+        # Clean up orphaned local folders only when DB has students (safety guard)
         local_root = os.path.join(settings.UPLOAD_DIR, "student_management")
         removed_local = 0
-        if os.path.isdir(local_root):
+        if len(students) > 0 and os.path.isdir(local_root):
             for cls_name in os.listdir(local_root):
                 cls_path = os.path.join(local_root, cls_name)
-                if not os.path.isdir(cls_path):
+                if not os.path.isdir(cls_path) or cls_name == "pending_verification":
                     continue
                 if cls_name not in expected_classes:
                     shutil.rmtree(cls_path, ignore_errors=True)
@@ -176,9 +176,9 @@ def sync_all_storage() -> dict:
                         shutil.rmtree(stu_path, ignore_errors=True)
                         removed_local += 1
 
-        # Clean up orphaned class folders in Google Drive student_management
+        # Move orphaned class folders to Google Drive Trash (recoverable, never permanent delete)
         removed_gdrive = 0
-        if gdrive_enabled():
+        if len(students) > 0 and gdrive_enabled():
             try:
                 from app.core.gdrive import _get_drive_service, FOLDER_MIME
                 service = _get_drive_service()
@@ -189,8 +189,8 @@ def sync_all_storage() -> dict:
                     pageSize=100,
                 ).execute()
                 for f in res.get("files", []):
-                    if f["name"] not in expected_classes:
-                        service.files().delete(fileId=f["id"]).execute()
+                    if f["name"] != "pending_verification" and f["name"] not in expected_classes:
+                        service.files().update(fileId=f["id"], body={"trashed": True}).execute()
                         removed_gdrive += 1
             except Exception:
                 pass

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Shield, Lock, Mail, ArrowRight, AlertCircle, Home, CheckCircle2 } from 'lucide-react';
 import { defaultSettings } from '../../data/defaultData';
+import { loginAdmin } from '../../services/api';
 
 export const AdminLoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -16,26 +17,12 @@ export const AdminLoginPage: React.FC = () => {
     setError(null);
 
     try {
-      const res = await fetch('/api/auth/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          username: username,
-          password: password
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        localStorage.setItem('admin_token', data.access_token);
-        localStorage.setItem('admin_user', JSON.stringify(data.user || { username, role: 'admin' }));
-        navigate('/admin/dashboard');
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setError(errData.detail || 'Invalid administrator credentials. Please check your username and password.');
-      }
-    } catch {
-      setError('Cannot connect to the backend server (port 8000). Please start the backend and try again.');
+      const data = await loginAdmin(username, password);
+      localStorage.setItem('admin_token', data.access_token);
+      localStorage.setItem('admin_user', JSON.stringify(data.user || { username, role: 'admin' }));
+      navigate('/admin/dashboard');
+    } catch (err: any) {
+      setError(err?.message || 'Invalid administrator credentials. Please check your username and password.');
     } finally {
       setLoading(false);
     }

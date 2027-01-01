@@ -57,6 +57,7 @@ Data/
 .idea/
 *.swp
 *.swo
+*.lnk
 .DS_Store
 Thumbs.db
 

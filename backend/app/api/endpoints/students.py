@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import os
+import platform
 import re
 import subprocess
 import uuid
@@ -931,7 +932,9 @@ def _extract_text_from_docx(raw: bytes) -> str:
 
 
 def _extract_text_via_windows_ocr(file_path: str) -> str:
-    """Run built-in Windows 10/11 Media.Ocr on an image file if available."""
+    """Run built-in Windows 10/11 Media.Ocr on an image file if available (skipped on Linux/macOS)."""
+    if platform.system() != "Windows":
+        return ""
     abs_path = os.path.abspath(file_path).replace("'", "''")
     ps_script = f"""
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -1037,7 +1040,10 @@ async def upload_and_extract_student_document(
         raise HTTPException(status_code=400, detail="Document exceeds 10 MB limit.")
 
     unique_name = f"{uuid.uuid4().hex}{ext_lower}"
-    file_path = os.path.join(settings.UPLOAD_DIR, unique_name)
+    folder_key = "student_management/pending_verification"
+    local_dir = os.path.join(settings.UPLOAD_DIR, *folder_key.split("/"))
+    os.makedirs(local_dir, exist_ok=True)
+    file_path = os.path.join(local_dir, unique_name)
     with open(file_path, "wb") as f:
         f.write(contents)
 
@@ -1051,11 +1057,26 @@ async def upload_and_extract_student_document(
     elif ext_lower in {".jpg", ".jpeg", ".png", ".webp"}:
         text = _extract_text_via_windows_ocr(file_path)
 
+    doc_url = f"/uploads/{folder_key}/{unique_name}"
+    from app.core.gdrive import gdrive_enabled, upload_bytes_to_gdrive
+    if gdrive_enabled():
+        try:
+            fid = upload_bytes_to_gdrive(
+                contents=contents,
+                filename=filename or unique_name,
+                mime_type=file.content_type or "application/octet-stream",
+                folder_path=folder_key,
+                make_public=False,
+            )
+            doc_url = f"/api/upload/gdrive/{fid}"
+        except Exception:
+            pass
+
     extracted = _parse_identity_fields(text)
     return {
         "filename": unique_name,
         "original_name": filename,
-        "url": f"/uploads/{unique_name}",
+        "url": sign_media_url(doc_url),
         "extracted": extracted,
         "raw_text_found": bool(text.strip()),
     }

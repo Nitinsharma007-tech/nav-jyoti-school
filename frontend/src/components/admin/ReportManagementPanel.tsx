@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  API_BASE,
   fetchFeeLedger,
   fetchStudentClasses,
   FeeLedgerEntry,
@@ -85,7 +86,7 @@ export const ReportManagementPanel: React.FC<ReportManagementPanelProps> = ({ on
       if (className !== 'All') sp.append('class_name', className);
       if (paymentMode !== 'All') sp.append('payment_mode', paymentMode);
 
-      const res = await fetch(`/api/students/fees/ledger/csv?${sp.toString()}`, {
+      const res = await fetch(`${API_BASE}/students/fees/ledger/csv?${sp.toString()}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('admin_token')}` },
       });
       if (!res.ok) throw new Error('Export failed');

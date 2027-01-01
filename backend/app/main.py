@@ -38,20 +38,21 @@ async def lifespan(app: FastAPI):
     finally:
         sync_task.cancel()
 
+is_prod = settings.ENVIRONMENT.lower() == "production"
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="Official REST API for Nav Jyoti Sr. Sec. School, Samalkha, Karnal, Haryana",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
+    openapi_url=None if is_prod else f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if is_prod else f"{settings.API_V1_STR}/docs",
+    redoc_url=None if is_prod else f"{settings.API_V1_STR}/redoc",
     lifespan=lifespan
 )
 
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=settings.effective_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -24,6 +24,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   StudentRecord,
+  API_BASE,
   StudentDocumentRecord,
   FeePaymentRecord,
   ClassFeeMasterItem,
@@ -556,10 +557,10 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   Upload a class roster spreadsheet to create or update students in bulk.
                 </p>
                 <a
-                  href="/api/students/sample-csv"
+                  href={`${API_BASE}/students/sample-csv`}
                   onClick={async (e) => {
                     e.preventDefault();
-                    const res = await fetch('/api/students/sample-csv', {
+                    const res = await fetch(`${API_BASE}/students/sample-csv`, {
                       headers: { Authorization: `Bearer ${localStorage.getItem('admin_token')}` },
                     });
                     const blob = await res.blob();
@@ -677,10 +678,10 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
               </p>
             </div>
             <a
-              href="/api/students/sample-csv"
+              href={`${API_BASE}/students/sample-csv`}
               onClick={async (e) => {
                 e.preventDefault();
-                const res = await fetch('/api/students/sample-csv', {
+                const res = await fetch(`${API_BASE}/students/sample-csv`, {
                   headers: { Authorization: `Bearer ${localStorage.getItem('admin_token')}` },
                 });
                 const blob = await res.blob();

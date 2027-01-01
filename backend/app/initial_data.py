@@ -35,9 +35,9 @@ def _ensure_student_fee_columns():
         "category": "VARCHAR(40)",
         "previous_school": "VARCHAR(200)",
         "documents_json": "TEXT DEFAULT '[]'",
-        "uses_transport": "BOOLEAN NOT NULL DEFAULT 0",
+        "uses_transport": "BOOLEAN NOT NULL DEFAULT FALSE",
         "village_name": "VARCHAR(120)",
-        "is_new_admission": "BOOLEAN NOT NULL DEFAULT 0",
+        "is_new_admission": "BOOLEAN NOT NULL DEFAULT FALSE",
         "family_group_id": "VARCHAR(60)",
     }
     with engine.begin() as conn:

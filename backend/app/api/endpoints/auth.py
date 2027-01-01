@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from typing import List
 
 from app.core.database import get_db
+from app.core.rate_limit import check_rate_limit
 from app.core.security import verify_password, get_password_hash, create_access_token, get_current_user, get_current_active_admin
 from app.models.user import User
 from app.models.audit import AuditLog
@@ -12,7 +13,8 @@ from app.schemas.user import Token, UserResponse, UserCreate
 router = APIRouter()
 
 @router.post("/token", response_model=Token)
-def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    check_rate_limit(request, "auth_login", max_requests=10, window_seconds=300)
     user = db.query(User).filter(
         (User.username == form_data.username) | (User.email == form_data.username)
     ).first()

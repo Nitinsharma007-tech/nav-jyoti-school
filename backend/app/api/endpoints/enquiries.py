@@ -3,11 +3,12 @@ import csv
 import random
 from datetime import datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import check_rate_limit
 from app.core.security import get_current_active_admin
 from app.models.enquiry import ContactEnquiry, AdmissionEnquiry
 from app.models.user import User
@@ -30,7 +31,8 @@ def generate_reference(prefix: str) -> str:
 # ================= CONTACT ENQUIRIES =================
 
 @router.post("/contact", response_model=ContactEnquiryResponse)
-def submit_contact_enquiry(enquiry_in: ContactEnquiryCreate, db: Session = Depends(get_db)):
+def submit_contact_enquiry(request: Request, enquiry_in: ContactEnquiryCreate, db: Session = Depends(get_db)):
+    check_rate_limit(request, "contact_enquiry", max_requests=10, window_seconds=600)
     ref_id = generate_reference("NJC")
     enquiry = ContactEnquiry(
         reference_id=ref_id,
@@ -101,6 +103,13 @@ def delete_contact_enquiry(
     db.commit()
     return {"message": "Enquiry deleted successfully"}
 
+def _safe_csv(val: object) -> str:
+    s = str(val or "")
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
 @router.get("/contact/export")
 def export_contact_enquiries_csv(
     db: Session = Depends(get_db),
@@ -113,13 +122,13 @@ def export_contact_enquiries_csv(
 
     for item in enquiries:
         writer.writerow([
-            item.reference_id,
-            item.name,
-            item.email,
-            item.phone,
-            item.subject,
-            item.message,
-            item.status,
+            _safe_csv(item.reference_id),
+            _safe_csv(item.name),
+            _safe_csv(item.email),
+            _safe_csv(item.phone),
+            _safe_csv(item.subject),
+            _safe_csv(item.message),
+            _safe_csv(item.status),
             item.created_at.strftime("%Y-%m-%d %H:%M") if item.created_at else ""
         ])
 
@@ -133,7 +142,8 @@ def export_contact_enquiries_csv(
 # ================= ADMISSION ENQUIRIES =================
 
 @router.post("/admission", response_model=AdmissionEnquiryResponse)
-def submit_admission_enquiry(enquiry_in: AdmissionEnquiryCreate, db: Session = Depends(get_db)):
+def submit_admission_enquiry(request: Request, enquiry_in: AdmissionEnquiryCreate, db: Session = Depends(get_db)):
+    check_rate_limit(request, "admission_enquiry", max_requests=10, window_seconds=600)
     ref_id = generate_reference("NJA")
     enquiry = AdmissionEnquiry(
         reference_id=ref_id,

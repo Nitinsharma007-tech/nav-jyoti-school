@@ -8,7 +8,7 @@ import type {
   SchoolSettings
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+export const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 function getAuthHeaders(token?: string | null): Record<string, string> {
   const authToken = token || localStorage.getItem('admin_token');
@@ -441,11 +441,14 @@ export function sortStudentList(list: StudentRecord[], sortBy: StudentSortOption
 }
 
 export function exportStudentsToExcel(list: StudentRecord[], classLabel = 'All'): void {
-  const esc = (v: unknown) =>
-    String(v ?? '')
+  const esc = (v: unknown) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return s
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+  };
 
   const headers = [
     'Sr. No', 'Admission No', 'Roll No', 'Student Name', 'Class', 'Section',
