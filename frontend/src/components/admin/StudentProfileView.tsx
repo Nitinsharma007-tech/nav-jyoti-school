@@ -40,7 +40,31 @@ interface StudentProfileViewProps {
   onFeedback: (type: 'success' | 'error', message: string) => void;
 }
 
-const ADMISSION_ELIGIBLE_CLASSES = new Set(['Nursery', 'Class I', 'Class VI', 'Class IX', 'Class XI']);
+const ADMISSION_ELIGIBLE_CLASSES = new Set(['Nursery', 'LKG', 'UKG', 'Class I', 'Class VI', 'Class IX', 'Class XI', '1st', '6th', '9th', '11th']);
+
+const ROMAN_TO_NUM: Record<string, number> = {
+  i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6,
+  vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12,
+};
+
+function canonicalClassKey(name: string): string {
+  const s = (name || '').trim().toLowerCase();
+  if (s.startsWith('nursery')) return 'nursery';
+  if (s.startsWith('lkg')) return 'lkg';
+  if (s.startsWith('ukg')) return 'ukg';
+  const mNum = s.match(/^(?:class\s+)?(\d+)(?:st|nd|rd|th)?\b/);
+  if (mNum) return `grade_${mNum[1]}`;
+  const mRom = s.match(/^(?:class\s+)?(xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/);
+  if (mRom) return `grade_${ROMAN_TO_NUM[mRom[1]]}`;
+  return s;
+}
+
+function findClassFeeRule(classes: ClassFeeMasterItem[], className: string): ClassFeeMasterItem | undefined {
+  const exact = classes.find((c) => c.class_name === className);
+  if (exact) return exact;
+  const key = canonicalClassKey(className);
+  return classes.find((c) => canonicalClassKey(c.class_name) === key);
+}
 
 const DOC_TYPES = [
   'Aadhaar Card',
@@ -100,11 +124,11 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
       .then((m) => {
         setClassMaster(m.classes);
         setVillages(m.villages);
-        const clsRule = m.classes.find((c) => c.class_name === student.class_name);
+        const clsRule = findClassFeeRule(m.classes, student.class_name);
         const months = clsRule?.annual_months ?? 12;
         setForm((prev) => ({
           ...prev,
-          monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / months) : 0),
+          monthly_tuition: String(student.tuition_fee ? Math.round(student.tuition_fee / months) : (clsRule?.monthly_fee ?? 0)),
           monthly_transport: String(student.transport_fee ? Math.round(student.transport_fee / months) : 0),
         }));
       })
@@ -190,9 +214,12 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     }
   };
 
-  const activeClsRule = classMaster.find((c) => c.class_name === form.class_name);
+  const activeClsRule = findClassFeeRule(classMaster, form.class_name);
   const activeMonths = activeClsRule?.annual_months ?? 12;
-  const isAdmissionEligible = ADMISSION_ELIGIBLE_CLASSES.has(form.class_name);
+  const canonicalFormGrade = canonicalClassKey(form.class_name);
+  const isAdmissionEligible =
+    ADMISSION_ELIGIBLE_CLASSES.has(form.class_name) ||
+    ['nursery', 'grade_1', 'grade_6', 'grade_9', 'grade_11'].includes(canonicalFormGrade);
   const fixedAdmissionFee = (form.is_new_admission && isAdmissionEligible)
     ? (activeClsRule?.admission_charge ?? 0)
     : 0;
@@ -214,7 +241,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   );
 
   const handleApplyNewSessionFeeToForm = () => {
-    const clsRule = classMaster.find((c) => c.class_name === form.class_name);
+    const clsRule = findClassFeeRule(classMaster, form.class_name);
     const vil = villages.find((v) => v.village_name === form.village_name);
     setForm((prev) => ({
       ...prev,
@@ -429,12 +456,15 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   value={form.class_name}
                   onChange={(e) => {
                     const newCls = e.target.value;
-                    const rule = classMaster.find((c) => c.class_name === newCls);
+                    const rule = findClassFeeRule(classMaster, newCls);
                     setForm({
                       ...form,
                       class_name: newCls,
                       monthly_tuition: String(rule?.monthly_fee ?? 0),
-                      is_new_admission: ADMISSION_ELIGIBLE_CLASSES.has(newCls) ? form.is_new_admission : false,
+                      is_new_admission:
+                        ['nursery', 'grade_1', 'grade_6', 'grade_9', 'grade_11'].includes(canonicalClassKey(newCls))
+                          ? form.is_new_admission
+                          : false,
                     });
                   }}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"

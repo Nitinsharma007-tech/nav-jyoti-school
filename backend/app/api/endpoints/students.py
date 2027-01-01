@@ -293,12 +293,43 @@ def _ensure_default_fee_master(db: Session):
         db.commit()
 
 
+def _canonical_class_key(class_name: str) -> str:
+    s = (class_name or "").strip().lower()
+    if s.startswith("nursery"):
+        return "nursery"
+    if s.startswith("lkg"):
+        return "lkg"
+    if s.startswith("ukg"):
+        return "ukg"
+    m_num = re.match(r"^(?:class\s+)?(\d+)(?:st|nd|rd|th)?\b", s)
+    if m_num:
+        return f"grade_{m_num.group(1)}"
+    m_rom = re.match(r"^(?:class\s+)?(xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b", s)
+    if m_rom:
+        return f"grade_{_ROMAN_TO_INT[m_rom.group(1)]}"
+    return s
+
+
+def _find_class_fee_rule(db: Session, class_name: str) -> Optional[ClassFeeStructure]:
+    exact = db.query(ClassFeeStructure).filter(ClassFeeStructure.class_name == class_name).first()
+    if exact:
+        return exact
+    key = _canonical_class_key(class_name)
+    for row in db.query(ClassFeeStructure).all():
+        if _canonical_class_key(row.class_name) == key:
+            return row
+    return None
+
+
 def _auto_calculate_student_fee(db: Session, student: Student, preserve_overrides: bool = False):
     """Calculate tuition, admission, transport, and total net fee from master structures."""
     _ensure_default_fee_master(db)
-    cls_rule = db.query(ClassFeeStructure).filter(ClassFeeStructure.class_name == student.class_name).first()
+    cls_rule = _find_class_fee_rule(db, student.class_name)
     months = cls_rule.annual_months if cls_rule else 12
-    is_eligible_adm = student.class_name in ADMISSION_ELIGIBLE_CLASSES
+    is_eligible_adm = (
+        student.class_name in ADMISSION_ELIGIBLE_CLASSES
+        or _canonical_class_key(student.class_name) in {"nursery", "grade_1", "grade_6", "grade_9", "grade_11"}
+    )
     if cls_rule:
         if not (preserve_overrides and float(student.tuition_fee or 0.0) > 0.0):
             student.tuition_fee = float(cls_rule.monthly_fee or 0.0) * months
