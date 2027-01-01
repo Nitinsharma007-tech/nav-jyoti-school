@@ -863,20 +863,49 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           </form>
 
           {feeLookupResults.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {feeLookupResults.map((st) => (
-                <button
-                  key={st.id}
-                  onClick={() => selectFeeStudent(st)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                    selectedFeeStudent?.id === st.id
-                      ? 'bg-school-navy text-white border-school-navy'
-                      : 'bg-slate-50 text-school-navy border-slate-200 hover:border-school-gold'
-                  }`}
-                >
-                  {st.class_name} ({st.section}) • Roll {st.roll_no} — {st.full_name}
-                </button>
-              ))}
+            <div className="mt-4 border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+              {feeLookupResults.map((st) => {
+                const isSelected = selectedFeeStudent?.id === st.id;
+                return (
+                  <div
+                    key={st.id}
+                    onClick={() => selectFeeStudent(st)}
+                    className={`px-4 py-2.5 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                      isSelected ? 'bg-school-navy text-white' : 'bg-white hover:bg-slate-50 text-school-navy'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0 text-xs">
+                      <span className={`font-bold px-2 py-0.5 rounded-md ${isSelected ? 'bg-white/15 text-school-gold' : 'bg-blue-50 text-school-blue'}`}>
+                        {st.class_name} ({st.section})
+                      </span>
+                      <span className="font-bold">Roll {st.roll_no}</span>
+                      <span className="font-semibold truncate">{st.full_name}</span>
+                      <span className={isSelected ? 'text-slate-300' : 'text-slate-500'}>
+                        Adm: {st.admission_no} • Father: {st.father_name || '—'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                      <span className={`text-xs font-bold ${isSelected ? 'text-school-gold' : 'text-amber-700'}`}>
+                        Bal: ₹{Number(st.balance_due ?? 0).toLocaleString('en-IN')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectFeeStudent(st);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer ${
+                          isSelected
+                            ? 'bg-school-gold text-school-navy'
+                            : 'bg-school-navy text-white hover:bg-school-blue'
+                        }`}
+                      >
+                        {isSelected ? 'Selected' : 'Select'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1661,35 +1690,38 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
             <p className="text-xs text-slate-500">Try a different class or search term, or add students in Class-Wise Students.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden divide-y divide-slate-100">
             {students.map((st) => (
               <div
                 key={st.id}
                 onClick={() => setProfileStudent(st)}
-                className="bg-white rounded-2xl border border-slate-200/80 hover:border-school-gold shadow-card hover:shadow-card-hover transition-all p-5 flex items-center justify-between gap-4 cursor-pointer group"
+                className="px-5 py-3.5 hover:bg-slate-50/90 transition-colors flex items-center justify-between gap-4 cursor-pointer group"
               >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border-2 border-school-gold/60 flex-shrink-0 flex items-center justify-center">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 border border-school-gold/60 flex-shrink-0 flex items-center justify-center">
                     {st.photo_url ? (
                       <img src={st.photo_url} alt={st.full_name} className="w-full h-full object-cover" />
                     ) : (
-                      <Users className="w-6 h-6 text-slate-400" />
+                      <Users className="w-5 h-5 text-slate-400" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase text-school-blue">
-                      {st.class_name} ({st.section}) • Roll #{st.roll_no}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-sm sm:text-base font-bold text-school-navy group-hover:text-school-blue truncate">
+                        {st.full_name}
+                      </h3>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-50 text-school-blue">
+                        {st.class_name} ({st.section}) • Roll #{st.roll_no}
+                      </span>
+                      <span className="text-[11px] text-slate-500">Adm: {st.admission_no}</span>
                     </div>
-                    <h3 className="font-serif text-base font-bold text-school-navy group-hover:text-school-blue truncate">
-                      {st.full_name}
-                    </h3>
-                    <div className="text-xs text-slate-500 truncate">
-                      Father: {st.father_name || '—'} • Docs: {(st.documents || []).length}
+                    <div className="text-xs text-slate-500 truncate mt-0.5">
+                      Father: {st.father_name || '—'} • Phone: {st.phone || '—'} • Docs: {(st.documents || []).length}
                     </div>
                   </div>
                 </div>
-                <span className="px-3 py-1.5 rounded-xl bg-school-navy group-hover:bg-school-blue text-white text-xs font-semibold flex-shrink-0">
-                  Open
+                <span className="px-3.5 py-2 rounded-xl bg-school-navy group-hover:bg-school-blue text-white text-xs font-semibold flex-shrink-0">
+                  Open Profile
                 </span>
               </div>
             ))}
