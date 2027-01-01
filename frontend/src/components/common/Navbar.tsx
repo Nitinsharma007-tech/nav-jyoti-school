@@ -39,24 +39,24 @@ export const Navbar: React.FC = () => {
 
   return (
     <nav className={`sticky top-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white/90 backdrop-blur-md shadow-card border-b border-slate-200/80' : 'bg-white border-b border-slate-100'}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
+      <div className="w-full px-3 sm:px-5 lg:px-6">
+        <div className="flex justify-between items-center h-20 gap-3">
           
           {/* Logo & School Name */}
-          <Link to="/" className="flex items-center gap-3.5 group">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden flex-shrink-0 bg-white p-0.5 shadow-md border-2 border-school-gold/50 group-hover:scale-105 transition-transform">
+          <Link to="/" className="flex items-center gap-3 group flex-shrink-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden flex-shrink-0 bg-white p-0.5 shadow-md border-2 border-school-gold/50 group-hover:scale-105 transition-transform">
               <img src="/logo.png" alt="Nav Jyoti Sr. Sec. School Official Logo" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg sm:text-xl text-school-navy tracking-tight leading-tight group-hover:text-school-blue transition-colors">
+              <span className="font-serif font-bold text-lg sm:text-xl text-school-navy tracking-tight leading-tight whitespace-nowrap group-hover:text-school-blue transition-colors">
                 {settings.school_name}
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-[11px] text-school-slate-light tracking-wider uppercase font-semibold">
+              <div className="flex items-center gap-2 mt-0.5 whitespace-nowrap">
+                <span className="text-[11px] text-school-slate-light tracking-wider uppercase font-semibold whitespace-nowrap">
                   Samalkha, Karnal
                 </span>
                 <span className="hidden sm:inline-block w-1 h-1 rounded-full bg-school-gold"></span>
-                <span className="hidden sm:inline-block text-[11px] text-school-gold-dark font-medium italic">
+                <span className="hidden sm:inline-block text-[11px] text-school-gold-dark font-medium italic whitespace-nowrap">
                   {settings.tagline}
                 </span>
               </div>
@@ -64,7 +64,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center space-x-1 font-medium text-sm">
+          <div className="hidden lg:flex items-center space-x-0.5 xl:space-x-1 font-medium text-[13px] xl:text-sm whitespace-nowrap">
             <Link
               to="/"
               className={`px-3 py-2 rounded-md transition-colors ${
@@ -233,9 +233,9 @@ export const Navbar: React.FC = () => {
             {/* Admission CTA Button */}
             <Link
               to="/admissions/enquiry"
-              className="ml-3 inline-flex items-center gap-2 bg-gradient-to-r from-school-gold to-school-gold-light hover:from-school-gold-light hover:to-school-gold text-school-navy font-bold px-4 py-2.5 rounded-lg shadow-sm hover:shadow-gold-glow transition-all duration-200 text-xs uppercase tracking-wider"
+              className="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 bg-gradient-to-r from-school-gold to-school-gold-light hover:from-school-gold-light hover:to-school-gold text-school-navy font-bold px-3.5 py-2.5 rounded-lg shadow-sm hover:shadow-gold-glow transition-all duration-200 text-xs uppercase tracking-wider"
             >
-              <GraduationCap className="w-4 h-4" />
+              <GraduationCap className="w-4 h-4 flex-shrink-0" />
               <span>Admission Enquiry</span>
             </Link>
           </div>
