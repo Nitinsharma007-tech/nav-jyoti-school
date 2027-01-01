@@ -1694,19 +1694,23 @@ def record_fee_payment(
         db.expire_all()
         payment = db.query(FeePayment).filter(FeePayment.id == payment.id).first()
         student = db.query(Student).filter(Student.id == student_id).first()
+        receipt_data = {
+            "id": payment.id,
+            "receipt_no": payment.receipt_no,
+            "amount_paid": payment.amount_paid,
+            "payment_mode": payment.payment_mode,
+            "fee_period": payment.fee_period,
+            "payment_date": payment.payment_date,
+            "remarks": payment.remarks or "",
+            "collected_by": payment.collected_by or "",
+        }
+        student_data = _serialize_student(student)
+        from app.core.storage import save_fee_receipt_to_storage
+        background_tasks.add_task(save_fee_receipt_to_storage, receipt_data, student_data)
         background_tasks.add_task(sync_fee_sheet)
         return {
-            "receipt": {
-                "id": payment.id,
-                "receipt_no": payment.receipt_no,
-                "amount_paid": payment.amount_paid,
-                "payment_mode": payment.payment_mode,
-                "fee_period": payment.fee_period,
-                "payment_date": payment.payment_date,
-                "remarks": payment.remarks or "",
-                "collected_by": payment.collected_by or "",
-            },
-            "student": _serialize_student(student),
+            "receipt": receipt_data,
+            "student": student_data,
         }
 
     # Family auto-sync: allocate payment across student + all linked siblings
@@ -1751,18 +1755,22 @@ def record_fee_payment(
     if primary_payment:
         primary_payment = db.query(FeePayment).filter(FeePayment.id == primary_payment.id).first()
     student = db.query(Student).filter(Student.id == student_id).first()
+    receipt_data = {
+        "id": primary_payment.id if primary_payment else 0,
+        "receipt_no": base_receipt_no,
+        "amount_paid": float(payload.amount_paid),
+        "payment_mode": payload.payment_mode,
+        "fee_period": f"{payload.fee_period} (Family Receipt)",
+        "payment_date": today_str,
+        "remarks": payload.remarks or "",
+        "collected_by": collector,
+    }
+    student_data = _serialize_student(student)
+    from app.core.storage import save_fee_receipt_to_storage
+    background_tasks.add_task(save_fee_receipt_to_storage, receipt_data, student_data)
     background_tasks.add_task(sync_fee_sheet)
 
     return {
-        "receipt": {
-            "id": primary_payment.id if primary_payment else 0,
-            "receipt_no": base_receipt_no,
-            "amount_paid": float(payload.amount_paid),
-            "payment_mode": payload.payment_mode,
-            "fee_period": f"{payload.fee_period} (Family Receipt)",
-            "payment_date": today_str,
-            "remarks": payload.remarks or "",
-            "collected_by": collector,
-        },
-        "student": _serialize_student(student),
+        "receipt": receipt_data,
+        "student": student_data,
     }

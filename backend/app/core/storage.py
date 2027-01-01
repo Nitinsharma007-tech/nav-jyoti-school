@@ -1,10 +1,12 @@
+import html
 import json
 import os
 import re
 import shutil
+from datetime import datetime
 from typing import Tuple
 from app.core.config import settings
-from app.core.gdrive import gdrive_enabled, ensure_gdrive_folder_path, move_gdrive_folder, delete_gdrive_folder
+from app.core.gdrive import gdrive_enabled, ensure_gdrive_folder_path, move_gdrive_folder, delete_gdrive_folder, upload_bytes_to_gdrive
 
 SCHOOL_SUBFOLDERS = (
     "school_management/director",
@@ -14,6 +16,7 @@ SCHOOL_SUBFOLDERS = (
     "school_management/gallery",
     "school_management/staff",
     "student_management",
+    "fee_receipts",
 )
 
 
@@ -254,3 +257,110 @@ def sync_all_storage() -> dict:
         return {**local_res, "removed_gdrive_orphans": removed_gdrive}
     finally:
         db.close()
+
+
+def _receipt_month_folder(payment_date: str) -> str:
+    try:
+        dt = datetime.strptime((payment_date or "").strip()[:10], "%Y-%m-%d")
+    except ValueError:
+        dt = datetime.now()
+    return f"{dt.strftime('%Y-%m')} ({dt.strftime('%b %Y')})"
+
+
+def save_fee_receipt_to_storage(receipt: dict, student: dict) -> None:
+    """Save a printable HTML fee receipt into local Data/fee_receipts/<month>/ and Google Drive."""
+    receipt_no = str(receipt.get("receipt_no") or "RECEIPT")
+    payment_date = str(receipt.get("payment_date") or datetime.now().strftime("%Y-%m-%d"))
+    month_folder = _receipt_month_folder(payment_date)
+    folder_key = f"fee_receipts/{month_folder}"
+
+    stu_name = sanitize_segment(str(student.get("full_name") or "Student"), "Student")
+    cls_name = sanitize_segment(str(student.get("class_name") or ""), "Class")
+    safe_rno = sanitize_segment(receipt_no, "Receipt")
+    filename = f"{safe_rno}_{stu_name}_{cls_name}.html"
+
+    siblings = student.get("siblings") or []
+    has_sibs = len(siblings) > 0
+    total_fee = float(student.get("family_total_fee") if has_sibs else student.get("annual_fee") or 0.0)
+    total_paid = float(student.get("family_total_paid") if has_sibs else student.get("total_paid") or 0.0)
+    net_balance = float(student.get("family_balance_due") if has_sibs else student.get("balance_due") or 0.0)
+    amt_paid = float(receipt.get("amount_paid") or 0.0)
+
+    sib_html = ""
+    if has_sibs:
+        sib_names = ", ".join(
+            f"{html.escape(str(sb.get('full_name', '')))} ({html.escape(str(sb.get('class_name', '')))})"
+            for sb in siblings
+        )
+        sib_html = f"<tr><td>Linked Siblings</td><td>{sib_names}</td></tr>"
+
+    doc_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Fee Receipt {html.escape(receipt_no)}</title>
+  <style>
+    body {{ font-family: Arial, sans-serif; color: #0f2537; margin: 28px; }}
+    .card {{ max-width: 720px; margin: 0 auto; border: 2px solid #0f2537; border-radius: 12px; padding: 24px; }}
+    .hdr {{ display: flex; justify-content: space-between; border-bottom: 2px solid #0f2537; padding-bottom: 12px; margin-bottom: 16px; }}
+    .badge {{ background: #0f2537; color: #facc15; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: bold; }}
+    table {{ width: 100%; border-collapse: collapse; margin-top: 12px; }}
+    td {{ padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }}
+    td:first-child {{ color: #64748b; width: 42%; }}
+    td:last-child {{ font-weight: bold; text-align: right; }}
+    .paid {{ background: #ecfdf5; color: #065f46; }}
+    .bal {{ background: #fffbeb; color: #b45309; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="hdr">
+      <div>
+        <h2 style="margin:0;">Nav Jyoti Sr. Sec. School</h2>
+        <div style="font-size:12px;color:#64748b;">Samalkha, Karnal, Haryana</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="badge">OFFICIAL FEE RECEIPT</span>
+        <div style="font-weight:bold;margin-top:6px;">{html.escape(receipt_no)}</div>
+        <div style="font-size:12px;color:#64748b;">Date: {html.escape(payment_date)}</div>
+      </div>
+    </div>
+    <table>
+      <tr><td>Student Name</td><td>{html.escape(str(student.get('full_name') or ''))}</td></tr>
+      <tr><td>Class &amp; Section</td><td>{html.escape(str(student.get('class_name') or ''))} ({html.escape(str(student.get('section') or ''))})</td></tr>
+      <tr><td>Roll No / Admission No</td><td>{html.escape(str(student.get('roll_no') or ''))} / {html.escape(str(student.get('admission_no') or ''))}</td></tr>
+      <tr><td>Father's Name</td><td>{html.escape(str(student.get('father_name') or '—'))}</td></tr>
+      {sib_html}
+      <tr><td>Fee Period / Head</td><td>{html.escape(str(receipt.get('fee_period') or ''))}</td></tr>
+      <tr><td>Payment Mode</td><td>{html.escape(str(receipt.get('payment_mode') or ''))}</td></tr>
+      <tr><td>Total Payable Fee</td><td>&#8377;{total_fee:,.0f}</td></tr>
+      <tr class="paid"><td>Amount Paid (This Receipt)</td><td>&#8377;{amt_paid:,.0f}</td></tr>
+      <tr><td>Total Paid Till Date</td><td>&#8377;{total_paid:,.0f}</td></tr>
+      <tr class="bal"><td>Net Balance Left</td><td>&#8377;{net_balance:,.0f}</td></tr>
+      <tr><td>Remarks</td><td>{html.escape(str(receipt.get('remarks') or '—'))}</td></tr>
+      <tr><td>Collected By</td><td>{html.escape(str(receipt.get('collected_by') or 'School Administrator'))}</td></tr>
+    </table>
+  </div>
+</body>
+</html>"""
+
+    content_bytes = doc_html.encode("utf-8")
+    try:
+        local_dir = os.path.join(settings.UPLOAD_DIR, "fee_receipts", month_folder)
+        os.makedirs(local_dir, exist_ok=True)
+        with open(os.path.join(local_dir, filename), "wb") as f:
+            f.write(content_bytes)
+    except Exception:
+        pass
+
+    if gdrive_enabled():
+        try:
+            upload_bytes_to_gdrive(
+                contents=content_bytes,
+                filename=filename,
+                mime_type="text/html",
+                folder_path=folder_key,
+                make_public=False,
+            )
+        except Exception:
+            pass
