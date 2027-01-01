@@ -407,6 +407,42 @@ export const SchoolManagementPanel: React.FC<SchoolManagementPanelProps> = ({
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm"
             />
           </div>
+
+          <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200/80 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-bold text-school-navy uppercase tracking-wider">
+                Annual Calendar PDF (Academics → Annual Calendar)
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-bold cursor-pointer transition-colors">
+                <Upload className="w-3.5 h-3.5 text-school-gold" />
+                <span>{uploadingField === 'annual_calendar_pdf_url' ? 'Uploading PDF...' : 'Upload Calendar PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload('annual_calendar_pdf_url', e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={form.annual_calendar_pdf_url || ''}
+                onChange={(e) => handleField('annual_calendar_pdf_url', e.target.value)}
+                placeholder="Upload a PDF above or paste PDF link..."
+                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              />
+              {form.annual_calendar_pdf_url && (
+                <button
+                  type="button"
+                  onClick={() => handleField('annual_calendar_pdf_url', '')}
+                  className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-4">
@@ -505,42 +541,6 @@ export const SchoolManagementPanel: React.FC<SchoolManagementPanelProps> = ({
                 />
               </div>
             )}
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Annual Calendar PDF (Shows on Academics → Annual Calendar)
-              </label>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-bold cursor-pointer transition-colors">
-                <Upload className="w-3.5 h-3.5 text-school-gold" />
-                <span>{uploadingField === 'annual_calendar_pdf_url' ? 'Uploading PDF...' : 'Upload Calendar PDF'}</span>
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  className="hidden"
-                  onChange={(e) => handleImageUpload('annual_calendar_pdf_url', e.target.files?.[0])}
-                />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={form.annual_calendar_pdf_url || ''}
-                onChange={(e) => handleField('annual_calendar_pdf_url', e.target.value)}
-                placeholder="Upload a PDF above or paste PDF link..."
-                className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-              {form.annual_calendar_pdf_url && (
-                <button
-                  type="button"
-                  onClick={() => handleField('annual_calendar_pdf_url', '')}
-                  className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
           </div>
 
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
