@@ -887,7 +887,9 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <span className="text-xs font-bold text-amber-700">
-                        Bal: ₹{Number(st.balance_due ?? 0).toLocaleString('en-IN')}
+                        {(st.siblings || []).length > 0
+                          ? `Family Bal: ₹${Number(st.family_balance_due ?? st.balance_due ?? 0).toLocaleString('en-IN')}`
+                          : `Bal: ₹${Number(st.balance_due ?? 0).toLocaleString('en-IN')}`}
                       </span>
                       <button
                         type="button"
