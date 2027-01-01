@@ -862,7 +862,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
             </div>
           </form>
 
-          {feeLookupResults.length > 1 && (
+          {feeLookupResults.length > 0 && (
             <div className="mt-4 border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
               {feeLookupResults.map((st) => {
                 const isSelected = selectedFeeStudent?.id === st.id;
@@ -870,22 +870,20 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   <div
                     key={st.id}
                     onClick={() => selectFeeStudent(st)}
-                    className={`px-4 py-2.5 flex items-center justify-between gap-4 cursor-pointer transition-colors ${
-                      isSelected ? 'bg-school-navy text-white' : 'bg-white hover:bg-slate-50 text-school-navy'
-                    }`}
+                    className="px-4 py-3 flex items-center justify-between gap-4 cursor-pointer transition-colors bg-white hover:bg-slate-50 text-school-navy"
                   >
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0 text-xs">
-                      <span className={`font-bold px-2 py-0.5 rounded-md ${isSelected ? 'bg-white/15 text-school-gold' : 'bg-blue-50 text-school-blue'}`}>
+                      <span className="font-bold px-2.5 py-0.5 rounded-md bg-blue-50 text-school-blue">
                         {st.class_name} ({st.section})
                       </span>
                       <span className="font-bold">Roll {st.roll_no}</span>
                       <span className="font-semibold truncate">{st.full_name}</span>
-                      <span className={isSelected ? 'text-slate-300' : 'text-slate-500'}>
+                      <span className="text-slate-500">
                         Adm: {st.admission_no} • Father: {st.father_name || '—'}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className={`text-xs font-bold ${isSelected ? 'text-school-gold' : 'text-amber-700'}`}>
+                      <span className="text-xs font-bold text-amber-700">
                         Bal: ₹{Number(st.balance_due ?? 0).toLocaleString('en-IN')}
                       </span>
                       <button
@@ -894,13 +892,13 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                           e.stopPropagation();
                           selectFeeStudent(st);
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer ${
+                        className={`px-3.5 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                           isSelected
                             ? 'bg-school-gold text-school-navy'
                             : 'bg-school-navy text-white hover:bg-school-blue'
                         }`}
                       >
-                        {isSelected ? 'Selected' : 'Select'}
+                        Collect Fee
                       </button>
                     </div>
                   </div>
@@ -910,13 +908,37 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           )}
         </div>
 
-        {/* Selected Student Fee Entry */}
+        {/* Selected Student Fee Entry Modal Dialog */}
         {selectedFeeStudent && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+          <div
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
+            onClick={() => setSelectedFeeStudent(null)}
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-5xl bg-slate-50 rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4"
+            >
+              <div className="bg-school-navy text-white px-6 py-4 flex items-center justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-school-gold">
+                    Fee Collection Counter
+                  </span>
+                  <h3 className="font-serif text-lg font-bold">
+                    {selectedFeeStudent.full_name} • {selectedFeeStudent.class_name} ({selectedFeeStudent.section}) • Roll {selectedFeeStudent.roll_no}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFeeStudent(null)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+                  title="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Student Summary Card */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
               <div className="flex items-center gap-4 pb-4 border-b border-slate-100">
@@ -1232,8 +1254,10 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                     <span>{submittingFee ? 'Generating Receipt...' : 'Save Payment & Generate Digital Receipt'}</span>
                   </button>
                 </form>
-            </div>
-          </motion.div>
+              </div>
+              </div>
+            </motion.div>
+          </div>
         )}
 
         {/* Recent Fee Receipts Table */}
