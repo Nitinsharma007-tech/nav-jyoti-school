@@ -157,9 +157,10 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
     }
   };
 
-  const availableClasses = Array.from(
-    new Set([...CLASS_ORDER.filter((c) => c !== 'Alumni'), ...classStats.map((c) => c.class_name)])
-  );
+  const availableClasses =
+    classStats.length > 0
+      ? classStats.map((c) => c.class_name)
+      : CLASS_ORDER.filter((c) => c !== 'Alumni');
 
   return (
     <motion.div

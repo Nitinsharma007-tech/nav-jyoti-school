@@ -521,9 +521,10 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     }
   };
 
-  const availableClasses = Array.from(
-    new Set([...classStats.classes.map((c) => c.class_name), ...STANDARD_CLASSES])
-  );
+  const availableClasses =
+    classStats.classes.length > 0
+      ? classStats.classes.map((c) => c.class_name)
+      : STANDARD_CLASSES;
 
   const importModalElement = (
     <AnimatePresence>
