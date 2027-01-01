@@ -85,6 +85,14 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
 }) => {
   const [classMaster, setClassMaster] = useState<ClassFeeMasterItem[]>([]);
   const [villages, setVillages] = useState<TransportVillageItem[]>([]);
+  const [applyCurrentSessionFee, setApplyCurrentSessionFee] = useState<boolean>(
+    Boolean(
+      (student.tuition_fee || 0) > 0 ||
+        (student.transport_fee || 0) > 0 ||
+        (student.admission_fee || 0) > 0 ||
+        (student.additional_charges || 0) > 0
+    )
+  );
 
   const [form, setForm] = useState({
     admission_no: student.admission_no || '',
@@ -227,11 +235,12 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const effectiveConcession = siblingWithConcession ? 0 : (parseFloat(form.concession) || 0);
   const pendingFeeNum = parseFloat(form.previous_year_debt) || 0;
   const additionalChargesNum = parseFloat(form.additional_charges) || 0;
-  const newSessionFeeNum =
+  const rawNewSessionFeeNum =
     (parseFloat(form.monthly_tuition) || 0) * activeMonths +
     (form.uses_transport ? (parseFloat(form.monthly_transport) || 0) * activeMonths : 0) +
     fixedAdmissionFee +
     additionalChargesNum;
+  const newSessionFeeNum = applyCurrentSessionFee ? rawNewSessionFeeNum : 0;
   const computedProfileTotalFee = Math.max(
     0,
     newSessionFeeNum +
@@ -243,6 +252,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const handleApplyNewSessionFeeToForm = () => {
     const clsRule = findClassFeeRule(classMaster, form.class_name);
     const vil = villages.find((v) => v.village_name === form.village_name);
+    setApplyCurrentSessionFee(true);
     setForm((prev) => ({
       ...prev,
       monthly_tuition: String(clsRule?.monthly_fee ?? 0),
@@ -308,10 +318,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         uses_transport: form.uses_transport,
         village_name: form.village_name,
         is_new_admission: form.is_new_admission,
-        tuition_fee: tuitionAnnual,
-        transport_fee: transportAnnual,
-        admission_fee: fixedAdmissionFee,
-        additional_charges: additionalChargesNum,
+        tuition_fee: applyCurrentSessionFee ? tuitionAnnual : 0,
+        transport_fee: applyCurrentSessionFee ? transportAnnual : 0,
+        admission_fee: applyCurrentSessionFee ? fixedAdmissionFee : 0,
+        additional_charges: applyCurrentSessionFee ? additionalChargesNum : 0,
         additional_charges_note: form.additional_charges_note,
         previous_year_debt: pendingFeeNum,
         concession: effectiveConcession,
@@ -576,6 +586,34 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 + Apply Master Fee
               </button>
             </div>
+
+            <label className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${
+              applyCurrentSessionFee
+                ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                : 'bg-slate-50 border-slate-200 text-slate-700'
+            }`}>
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={applyCurrentSessionFee}
+                  onChange={(e) => setApplyCurrentSessionFee(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 accent-school-navy cursor-pointer"
+                />
+                <div>
+                  <div className="text-xs font-bold">Apply Current Session Fee (2027–28)</div>
+                  <div className="text-[11px] opacity-80">
+                    {applyCurrentSessionFee
+                      ? 'Pending Fee + Current Session Fee will be added to Total Payable.'
+                      : 'Unchecked: only Pending Fee is counted as Total Payable.'}
+                  </div>
+                </div>
+              </div>
+              <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${
+                applyCurrentSessionFee ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-200 text-slate-600'
+              }`}>
+                {applyCurrentSessionFee ? 'Included' : 'Pending Only'}
+              </span>
+            </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {isAdmissionEligible ? (
