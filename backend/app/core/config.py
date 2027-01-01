@@ -8,11 +8,19 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Nav Jyoti Sr. Sec. School API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
-    
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
+
     # Security
     SECRET_KEY: str = os.getenv("SECRET_KEY", "navjyoti_school_super_secret_jwt_key_2026_secure")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+
+    def validate_production_security(self) -> None:
+        if self.ENVIRONMENT.lower() == "production":
+            if self.SECRET_KEY == "navjyoti_school_super_secret_jwt_key_2026_secure" or len(self.SECRET_KEY) < 32:
+                raise RuntimeError("PRODUCTION BLOCKED: Set a strong 32+ char SECRET_KEY in environment variables.")
+            if self.ADMIN_PASSWORD == "admin123":
+                raise RuntimeError("PRODUCTION BLOCKED: Change the default ADMIN_PASSWORD before deploying.")
 
     # Staff / Admin Portal Initial Sign-In Credentials
     ADMIN_USERNAME: str = "admin"
@@ -33,6 +41,13 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: str = ""
     R2_BUCKET_NAME: str = ""
     R2_PUBLIC_URL: str = ""
+
+    # Google Drive Cloud Storage (Optional - OAuth2 Refresh Token)
+    GDRIVE_ROOT_FOLDER_ID: str = ""
+    GDRIVE_CLIENT_ID: str = ""
+    GDRIVE_CLIENT_SECRET: str = ""
+    GDRIVE_REFRESH_TOKEN: str = ""
+    GSHEETS_FEE_SPREADSHEET_ID: str = ""
 
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [

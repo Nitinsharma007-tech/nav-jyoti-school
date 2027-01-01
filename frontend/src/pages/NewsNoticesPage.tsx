@@ -10,11 +10,12 @@ export const NewsNoticesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeNotice, setActiveNotice] = useState<Notice | null>(null);
-  const [notices, setNotices] = useState<Notice[]>(defaultNotices);
+  const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
     fetchPublicNotices().then((data) => {
       if (data !== null) setNotices(data);
+      else setNotices(defaultNotices);
     });
   }, []);
 

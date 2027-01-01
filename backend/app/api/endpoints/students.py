@@ -12,15 +12,16 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, object_session, selectinload, joinedload
 from sqlalchemy import func
 
 from app.core.database import get_db
 from app.core.config import settings
-from app.core.storage import ensure_student_folder, move_student_folder_and_urls
-from app.core.security import get_current_active_admin
+from app.core.storage import ensure_student_folder, move_student_folder_and_urls, delete_student_folder
+from app.core.gsheets_sync import sync_fee_sheet
+from app.core.security import get_current_active_admin, sign_media_url
 from app.models.student import Student, FeePayment, ClassFeeStructure, TransportVillage
 from app.models.user import User
 from app.schemas.student import (
@@ -117,8 +118,11 @@ def _serialize_student(
         "blood_group": student.blood_group or "",
         "category": student.category or "",
         "previous_school": student.previous_school or "",
-        "documents": json.loads(student.documents_json or "[]") if student.documents_json else [],
-        "photo_url": student.photo_url or "",
+        "documents": [
+            {**d, "url": sign_media_url(d["url"])} if isinstance(d, dict) and isinstance(d.get("url"), str) else d
+            for d in (json.loads(student.documents_json or "[]") if student.documents_json else [])
+        ],
+        "photo_url": sign_media_url(student.photo_url or ""),
         "annual_fee": annual_fee,
         "tuition_fee": float(student.tuition_fee or 0.0),
         "transport_fee": float(student.transport_fee or 0.0),
@@ -828,12 +832,14 @@ def delete_transport_village(
         raise HTTPException(status_code=404, detail="Village not found")
     db.delete(vil)
     db.commit()
+    background_tasks.add_task(sync_fee_sheet)
     return {"message": "Village deleted"}
 
 
 @router.post("/bulk-promote")
 def bulk_promote_students(
     payload: BulkPromoteRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -869,12 +875,14 @@ def bulk_promote_students(
         promoted_count += 1
 
     db.commit()
+    background_tasks.add_task(sync_fee_sheet)
     return {"promoted": promoted_count, "target_class": payload.target_class}
 
 
 @router.post("/bulk-delete")
 def bulk_delete_students(
     payload: BulkDeleteRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -882,9 +890,13 @@ def bulk_delete_students(
         raise HTTPException(status_code=400, detail="No students selected")
     students = db.query(Student).filter(Student.id.in_(payload.student_ids)).all()
     count = len(students)
+    deleted_targets = [(st.class_name, st.full_name, st.admission_no) for st in students]
     for st in students:
         db.delete(st)
     db.commit()
+    for cls, name, adm in deleted_targets:
+        delete_student_folder(cls, name, adm)
+    background_tasks.add_task(sync_fee_sheet)
     return {"deleted": count}
 
 
@@ -1052,6 +1064,7 @@ async def upload_and_extract_student_document(
 @router.post("/", response_model=StudentResponse)
 def create_student(
     payload: StudentCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1081,6 +1094,7 @@ def create_student(
     db.commit()
     db.refresh(student)
     ensure_student_folder(student.class_name, student.full_name, student.admission_no)
+    background_tasks.add_task(sync_fee_sheet)
     return _serialize_student(student)
 
 
@@ -1088,6 +1102,7 @@ def create_student(
 def update_student(
     student_id: int,
     payload: StudentUpdate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1139,25 +1154,46 @@ def update_student(
     _auto_calculate_student_fee(db, student, preserve_overrides=True)
     db.commit()
     db.refresh(student)
+    background_tasks.add_task(sync_fee_sheet)
     return _serialize_student(student)
 
 
 @router.delete("/{student_id}")
 def delete_student(
     student_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
+    target = (student.class_name, student.full_name, student.admission_no)
     db.delete(student)
     db.commit()
+    delete_student_folder(*target)
+    background_tasks.add_task(sync_fee_sheet)
     return {"message": "Student record deleted"}
+
+
+@router.post("/sync-storage")
+def trigger_manual_storage_sync(admin: User = Depends(get_current_active_admin)):
+    """Manually trigger full Neon <-> local Data/ <-> Google Drive & Google Sheets sync."""
+    from app.core.storage import sync_all_storage
+    storage_res = sync_all_storage()
+    sheet_res = sync_fee_sheet()
+    return {"storage": storage_res, "sheet": sheet_res}
+
+
+@router.post("/sync-fee-sheet")
+def trigger_fee_sheet_sync(admin: User = Depends(get_current_active_admin)):
+    """Manually sync all students & 12-month fee ledger to Google Sheets."""
+    return sync_fee_sheet()
 
 
 @router.post("/import", response_model=ImportStudentsResponse)
 async def import_students_file(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
@@ -1267,6 +1303,7 @@ async def import_students_file(
         created += 1
 
     db.commit()
+    background_tasks.add_task(sync_fee_sheet)
     return {
         "created": created,
         "updated": updated,
@@ -1279,6 +1316,7 @@ async def import_students_file(
 def update_student_fee_structure(
     student_id: int,
     payload: FeeStructureUpdate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1312,6 +1350,7 @@ def update_student_fee_structure(
 
     db.commit()
     db.refresh(student)
+    background_tasks.add_task(sync_fee_sheet)
     return _serialize_student(student)
 
 
@@ -1359,6 +1398,7 @@ def link_sibling(
 
     db.commit()
     db.refresh(student)
+    background_tasks.add_task(sync_fee_sheet)
     return _serialize_student(student)
 
 
@@ -1376,6 +1416,7 @@ def unlink_sibling(
     sibling.family_group_id = None
     db.commit()
     db.refresh(student)
+    background_tasks.add_task(sync_fee_sheet)
     return _serialize_student(student)
 
 
@@ -1383,6 +1424,7 @@ def unlink_sibling(
 def record_fee_payment(
     student_id: int,
     payload: FeePaymentCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1437,6 +1479,7 @@ def record_fee_payment(
         db.expire_all()
         payment = db.query(FeePayment).filter(FeePayment.id == payment.id).first()
         student = db.query(Student).filter(Student.id == student_id).first()
+        background_tasks.add_task(sync_fee_sheet)
         return {
             "receipt": {
                 "id": payment.id,
@@ -1493,6 +1536,7 @@ def record_fee_payment(
     if primary_payment:
         primary_payment = db.query(FeePayment).filter(FeePayment.id == primary_payment.id).first()
     student = db.query(Student).filter(Student.id == student_id).first()
+    background_tasks.add_task(sync_fee_sheet)
 
     return {
         "receipt": {

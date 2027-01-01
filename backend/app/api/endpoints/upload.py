@@ -2,10 +2,14 @@ import os
 import uuid
 import boto3
 from botocore.config import Config as BotoConfig
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Query
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Query, Header, Request
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.storage import build_folder_key
-from app.core.security import get_current_active_admin
+from app.core.gdrive import gdrive_enabled, upload_bytes_to_gdrive, download_gdrive_file
+from app.core.security import get_current_active_admin, has_admin_or_signed_access
 from app.models.user import User
 
 router = APIRouter()
@@ -55,6 +59,32 @@ async def upload_file(
     clean_folder = build_folder_key(folder) if folder.strip() else ("images" if ext_lower in ALLOWED_IMAGE_EXTENSIONS else "documents")
     object_key = f"{clean_folder}/{unique_name}"
 
+    # Upload to Google Drive if configured (and keep local Data/ folder copy in sync)
+    if gdrive_enabled():
+        try:
+            local_dir = os.path.join(settings.UPLOAD_DIR, *clean_folder.split("/"))
+            os.makedirs(local_dir, exist_ok=True)
+            with open(os.path.join(local_dir, filename or unique_name), "wb") as lf:
+                lf.write(contents)
+            is_public_school_asset = clean_folder.startswith("school_management")
+            file_id = upload_bytes_to_gdrive(
+                contents=contents,
+                filename=filename or unique_name,
+                mime_type=file.content_type or "application/octet-stream",
+                folder_path=clean_folder,
+                make_public=is_public_school_asset,
+            )
+            url_path = f"/api/upload/gdrive/public/{file_id}" if is_public_school_asset else f"/api/upload/gdrive/{file_id}"
+            return {
+                "filename": unique_name,
+                "original_name": filename,
+                "url": url_path,
+                "size_bytes": len(contents),
+                "storage": "gdrive+local",
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Google Drive upload failed: {exc}")
+
     # Upload to Cloudflare R2 if configured
     if _r2_enabled():
         try:
@@ -97,3 +127,45 @@ async def upload_file(
         "size_bytes": len(contents),
         "storage": "local",
     }
+
+
+@router.get("/gdrive/public/{file_id}")
+def serve_public_gdrive_file(file_id: str):
+    """Stream a public school_management image/attachment stored in Google Drive."""
+    if not gdrive_enabled():
+        raise HTTPException(status_code=404, detail="Google Drive storage is not enabled")
+    try:
+        data, mime_type, filename = download_gdrive_file(file_id)
+        return Response(
+            content=data,
+            media_type=mime_type,
+            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"File not found in Google Drive: {exc}")
+
+
+@router.get("/gdrive/{file_id}")
+def serve_private_gdrive_file(
+    file_id: str,
+    request: Request,
+    exp: str = Query(default=""),
+    sig: str = Query(default=""),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    """Stream a private student document/photo stored in Google Drive (admin JWT or signed URL required)."""
+    resource = f"/api/upload/gdrive/{file_id}"
+    if not has_admin_or_signed_access(resource, authorization, exp, sig, db):
+        raise HTTPException(status_code=401, detail="Authentication required to access student documents")
+    if not gdrive_enabled():
+        raise HTTPException(status_code=404, detail="Google Drive storage is not enabled")
+    try:
+        data, mime_type, filename = download_gdrive_file(file_id)
+        return Response(
+            content=data,
+            media_type=mime_type,
+            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"File not found in Google Drive: {exc}")

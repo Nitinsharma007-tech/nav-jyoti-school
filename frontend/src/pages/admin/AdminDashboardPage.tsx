@@ -216,25 +216,34 @@ export const AdminDashboardPage: React.FC = () => {
       showNotification('error', 'No records found to export.');
       return;
     }
-    const headers = Object.keys(data[0]).join(',');
-    const rows = data.map((obj) => Object.values(obj).map((val) => `"${val ?? ''}"`).join(','));
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+    const safeCell = (val: unknown) => {
+      let s = String(val ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const keys = Object.keys(data[0]);
+    const headers = keys.map(safeCell).join(',');
+    const rows = data.map((obj) => keys.map((k) => safeCell(obj[k])).join(','));
+    const csvBody = '\uFEFF' + [headers, ...rows].join('\r\n');
+    const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `${filename}_${Date.now()}.csv`);
+    link.href = url;
+    link.download = `${filename}_${Date.now()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createNotice(noticeForm as any);
+      const created = await createNotice(noticeForm as any);
+      setNotices((prev) => [created, ...prev]);
       showNotification('success', 'Official notice posted!');
       setNewNoticeOpen(false);
       setNoticeForm({ title: '', content: '', category: 'General', published_date: new Date().toISOString().split('T')[0], is_pinned: false, attachment_name: '' });
-      loadAllData();
     } catch (err: any) {
       showNotification('error', err?.message || 'Failed to create notice');
     }
@@ -243,10 +252,10 @@ export const AdminDashboardPage: React.FC = () => {
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createEvent(eventForm as any);
+      const created = await createEvent(eventForm as any);
+      setEvents((prev) => [created, ...prev]);
       showNotification('success', 'Event published!');
       setNewEventOpen(false);
-      loadAllData();
     } catch (err: any) {
       showNotification('error', err?.message || 'Failed to create event');
     }
@@ -259,11 +268,11 @@ export const AdminDashboardPage: React.FC = () => {
       return;
     }
     try {
-      await createGalleryItem(photoForm as any);
+      const created = await createGalleryItem(photoForm as any);
+      setGallery((prev) => [created, ...prev]);
       showNotification('success', 'Photo added to campus gallery!');
       setNewPhotoOpen(false);
       setPhotoForm({ title: '', category: 'Campus', image_url: '', caption: '' });
-      loadAllData();
     } catch (err: any) {
       showNotification('error', err?.message || 'Failed to add photo');
     }
@@ -272,11 +281,11 @@ export const AdminDashboardPage: React.FC = () => {
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createStaffMember(staffForm as any);
+      const created = await createStaffMember(staffForm as any);
+      setStaff((prev) => [created, ...prev]);
       showNotification('success', 'Faculty member added!');
       setNewStaffOpen(false);
       setStaffForm({ name: '', designation: '', department: 'Languages Department', qualification: 'M.A., B.Ed.', experience: '8+ Years', photo_url: '', bio: '' });
-      loadAllData();
     } catch (err: any) {
       showNotification('error', err?.message || 'Failed to add staff member');
     }
@@ -470,9 +479,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            {loading && (
-              <span className="text-xs text-school-blue font-medium animate-pulse">Syncing...</span>
-            )}
             <Link
               to="/"
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-school-navy text-xs font-semibold transition-colors"
@@ -663,7 +669,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <h3 className="font-bold text-school-navy text-sm mt-1">{n.title}</h3>
                       <p className="text-xs text-slate-500 mt-1 line-clamp-2">{n.content}</p>
                     </div>
-                    <button onClick={() => deleteNotice(n.id).then(loadAllData)} className="p-2 h-fit rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
+                    <button onClick={() => { setNotices((prev) => prev.filter((x) => x.id !== n.id)); deleteNotice(n.id).catch(() => loadAllData()); }} className="p-2 h-fit rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -690,7 +696,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <div className="text-[11px] font-bold text-school-blue">{evt.date}</div>
                         <h3 className="font-bold text-sm text-school-navy">{evt.title}</h3>
                       </div>
-                      <button onClick={() => deleteEvent(evt.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                      <button onClick={() => { setEvents((prev) => prev.filter((x) => x.id !== evt.id)); deleteEvent(evt.id).catch(() => loadAllData()); }} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -718,7 +724,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <span className="text-[10px] font-bold uppercase text-school-blue">{g.category}</span>
                         <h3 className="font-bold text-sm text-school-navy truncate">{g.title}</h3>
                       </div>
-                      <button onClick={() => deleteGalleryItem(g.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                      <button onClick={() => { setGallery((prev) => prev.filter((x) => x.id !== g.id)); deleteGalleryItem(g.id).catch(() => loadAllData()); }} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -748,7 +754,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <p className="text-[11px] text-slate-500">{st.department}</p>
                       </div>
                     </div>
-                    <button onClick={() => deleteStaffMember(st.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                    <button onClick={() => { setStaff((prev) => prev.filter((x) => x.id !== st.id)); deleteStaffMember(st.id).catch(() => loadAllData()); }} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -777,7 +783,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <select
                         value={a.status || 'Pending'}
-                        onChange={(e) => updateAdmissionEnquiry(a.id, e.target.value).then(loadAllData)}
+                        onChange={(e) => { const st = e.target.value; setAdmissionEnquiries((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: st } : x))); updateAdmissionEnquiry(a.id, st).catch(() => loadAllData()); }}
                         className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
                       >
                         <option>Pending</option>
@@ -785,7 +791,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <option>Interview Scheduled</option>
                         <option>Approved</option>
                       </select>
-                      <button onClick={() => deleteAdmissionEnquiry(a.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                      <button onClick={() => { setAdmissionEnquiries((prev) => prev.filter((x) => x.id !== a.id)); deleteAdmissionEnquiry(a.id).catch(() => loadAllData()); }} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -815,14 +821,14 @@ export const AdminDashboardPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <select
                         value={c.status || 'Pending'}
-                        onChange={(e) => updateContactEnquiry(c.id, e.target.value).then(loadAllData)}
+                        onChange={(e) => { const st = e.target.value; setContactEnquiries((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: st } : x))); updateContactEnquiry(c.id, st).catch(() => loadAllData()); }}
                         className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
                       >
                         <option>Pending</option>
                         <option>Responded</option>
                         <option>Resolved</option>
                       </select>
-                      <button onClick={() => deleteContactEnquiry(c.id).then(loadAllData)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                      <button onClick={() => { setContactEnquiries((prev) => prev.filter((x) => x.id !== c.id)); deleteContactEnquiry(c.id).catch(() => loadAllData()); }} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>

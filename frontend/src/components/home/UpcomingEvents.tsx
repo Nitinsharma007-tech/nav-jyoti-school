@@ -7,11 +7,12 @@ import { fetchPublicEvents } from '../../services/api';
 import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitives';
 
 export const UpcomingEvents: React.FC = () => {
-  const [events, setEvents] = useState<SchoolEvent[]>(defaultEvents.slice(0, 3));
+  const [events, setEvents] = useState<SchoolEvent[]>([]);
 
   useEffect(() => {
     fetchPublicEvents().then((data) => {
       if (data !== null) setEvents(data.slice(0, 3));
+      else setEvents(defaultEvents.slice(0, 3));
     });
   }, []);
 

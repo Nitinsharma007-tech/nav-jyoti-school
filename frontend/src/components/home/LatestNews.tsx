@@ -9,11 +9,12 @@ import { FadeInReveal, StaggerGrid, StaggerItem } from '../common/MotionPrimitiv
 
 export const LatestNews: React.FC = () => {
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
-  const [notices, setNotices] = useState<Notice[]>(defaultNotices.slice(0, 4));
+  const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
     fetchPublicNotices().then((data) => {
       if (data !== null) setNotices(data.slice(0, 4));
+      else setNotices(defaultNotices.slice(0, 4));
     });
   }, []);
 

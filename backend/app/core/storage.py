@@ -4,6 +4,7 @@ import re
 import shutil
 from typing import Tuple
 from app.core.config import settings
+from app.core.gdrive import gdrive_enabled, ensure_gdrive_folder_path, move_gdrive_folder, delete_gdrive_folder
 
 SCHOOL_SUBFOLDERS = (
     "school_management/director",
@@ -35,17 +36,28 @@ def student_folder_key(class_name: str, full_name: str, admission_no: str) -> st
     return f"student_management/{cls}/{name}_{adm}"
 
 
-def ensure_base_upload_folders() -> None:
-    """Pre-create organized School Management and Student Management directories locally."""
+def ensure_base_upload_folders(sync_gdrive: bool = False) -> None:
+    """Pre-create organized School Management and Student Management directories locally (and optionally in Google Drive)."""
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     for sub in SCHOOL_SUBFOLDERS:
         os.makedirs(os.path.join(settings.UPLOAD_DIR, *sub.split("/")), exist_ok=True)
+    if sync_gdrive and gdrive_enabled():
+        try:
+            for sub in SCHOOL_SUBFOLDERS:
+                ensure_gdrive_folder_path(sub)
+        except Exception:
+            pass
 
 
-def ensure_student_folder(class_name: str, full_name: str, admission_no: str) -> str:
+def ensure_student_folder(class_name: str, full_name: str, admission_no: str, sync_gdrive: bool = True) -> str:
     """Create the student's folder inside student_management/<Class>/<Name>_<AdmNo>."""
     key = student_folder_key(class_name, full_name, admission_no)
     os.makedirs(os.path.join(settings.UPLOAD_DIR, *key.split("/")), exist_ok=True)
+    if sync_gdrive and gdrive_enabled():
+        try:
+            ensure_gdrive_folder_path(key)
+        except Exception:
+            pass
     return key
 
 
@@ -65,6 +77,12 @@ def move_student_folder_and_urls(
     if old_key == new_key:
         ensure_student_folder(new_class, new_name, new_adm)
         return photo_url or "", documents_json or "[]"
+
+    if gdrive_enabled():
+        try:
+            move_gdrive_folder(old_key, new_key)
+        except Exception:
+            pass
 
     old_dir = os.path.join(settings.UPLOAD_DIR, *old_key.split("/"))
     new_dir = os.path.join(settings.UPLOAD_DIR, *new_key.split("/"))
@@ -99,3 +117,88 @@ def move_student_folder_and_urls(
         updated_docs_json = (documents_json or "[]").replace(old_prefix, new_prefix)
 
     return updated_photo, updated_docs_json
+
+
+def delete_student_folder(class_name: str, full_name: str, admission_no: str) -> None:
+    """Delete a student's local and Google Drive folders, and remove empty parent class folder."""
+    key = student_folder_key(class_name, full_name, admission_no)
+    student_dir = os.path.join(settings.UPLOAD_DIR, *key.split("/"))
+    if os.path.isdir(student_dir):
+        shutil.rmtree(student_dir, ignore_errors=True)
+    class_dir = os.path.dirname(student_dir)
+    if os.path.isdir(class_dir):
+        try:
+            if not os.listdir(class_dir):
+                os.rmdir(class_dir)
+        except OSError:
+            pass
+    if gdrive_enabled():
+        try:
+            delete_gdrive_folder(key, cleanup_empty_parent=True)
+        except Exception:
+            pass
+
+
+def sync_all_storage() -> dict:
+    """Reconcile Neon student records with both local Data/ and Google Drive folders."""
+    from app.core.database import SessionLocal
+    from app.models.student import Student
+
+    ensure_base_upload_folders(sync_gdrive=gdrive_enabled())
+    db = SessionLocal()
+    try:
+        students = db.query(Student).all()
+        expected_classes = set()
+        expected_students_by_class: dict[str, set[str]] = {}
+        for st in students:
+            cls_seg = sanitize_segment(st.class_name, "Unassigned")
+            stu_seg = f"{sanitize_segment(st.full_name, 'Student')}_{sanitize_segment(st.admission_no, 'Pending')}"
+            expected_classes.add(cls_seg)
+            expected_students_by_class.setdefault(cls_seg, set()).add(stu_seg)
+            ensure_student_folder(st.class_name, st.full_name, st.admission_no, sync_gdrive=gdrive_enabled())
+
+        # Clean up orphaned local folders in Data/student_management
+        local_root = os.path.join(settings.UPLOAD_DIR, "student_management")
+        removed_local = 0
+        if os.path.isdir(local_root):
+            for cls_name in os.listdir(local_root):
+                cls_path = os.path.join(local_root, cls_name)
+                if not os.path.isdir(cls_path):
+                    continue
+                if cls_name not in expected_classes:
+                    shutil.rmtree(cls_path, ignore_errors=True)
+                    removed_local += 1
+                    continue
+                valid_students = expected_students_by_class.get(cls_name, set())
+                for stu_name in os.listdir(cls_path):
+                    stu_path = os.path.join(cls_path, stu_name)
+                    if os.path.isdir(stu_path) and stu_name not in valid_students:
+                        shutil.rmtree(stu_path, ignore_errors=True)
+                        removed_local += 1
+
+        # Clean up orphaned class folders in Google Drive student_management
+        removed_gdrive = 0
+        if gdrive_enabled():
+            try:
+                from app.core.gdrive import _get_drive_service, FOLDER_MIME
+                service = _get_drive_service()
+                sm_id = ensure_gdrive_folder_path("student_management")
+                res = service.files().list(
+                    q=f"'{sm_id}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
+                    fields="files(id, name)",
+                    pageSize=100,
+                ).execute()
+                for f in res.get("files", []):
+                    if f["name"] not in expected_classes:
+                        service.files().delete(fileId=f["id"]).execute()
+                        removed_gdrive += 1
+            except Exception:
+                pass
+
+        return {
+            "students_synced": len(students),
+            "removed_local_orphans": removed_local,
+            "removed_gdrive_orphans": removed_gdrive,
+        }
+    finally:
+        db.close()

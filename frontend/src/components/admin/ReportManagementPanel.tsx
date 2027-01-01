@@ -103,6 +103,14 @@ export const ReportManagementPanel: React.FC<ReportManagementPanelProps> = ({ on
     }
   };
 
+  const esc = (v: unknown) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const handlePrintLedgerReport = () => {
     const periodLabel =
       filterMode === 'month'
@@ -116,12 +124,12 @@ export const ReportManagementPanel: React.FC<ReportManagementPanelProps> = ({ on
         (e, i) => `
         <tr>
           <td>${i + 1}</td>
-          <td><strong>${e.receipt_no}</strong></td>
-          <td>${e.payment_date}</td>
-          <td>${e.student_name}</td>
-          <td>${e.class_name} (${e.section}) - ${e.roll_no}</td>
-          <td>${e.fee_period}</td>
-          <td>${e.payment_mode}</td>
+          <td><strong>${esc(e.receipt_no)}</strong></td>
+          <td>${esc(e.payment_date)}</td>
+          <td>${esc(e.student_name)}</td>
+          <td>${esc(e.class_name)} (${esc(e.section)}) - ${esc(e.roll_no)}</td>
+          <td>${esc(e.fee_period)}</td>
+          <td>${esc(e.payment_mode)}</td>
           <td style="text-align:right;font-weight:700;">&#8377;${e.amount_paid.toLocaleString('en-IN')}</td>
         </tr>`
       )
@@ -153,13 +161,13 @@ export const ReportManagementPanel: React.FC<ReportManagementPanelProps> = ({ on
     <div class="brand">
       <img src="${window.location.origin}/logo.png" alt="Logo" />
       <div>
-        <h1>${settings.school_name} — Official Fee Collection Ledger</h1>
-        <div class="sub">${settings.address} &bull; ${periodLabel} &bull; Class: ${className} &bull; Mode: ${paymentMode}</div>
+        <h1>${esc(settings.school_name)} — Official Fee Collection Ledger</h1>
+        <div class="sub">${esc(settings.address)} &bull; ${esc(periodLabel)} &bull; Class: ${esc(className)} &bull; Mode: ${esc(paymentMode)}</div>
       </div>
     </div>
     <div style="text-align:right;font-size:11px;color:#475569;">
-      <div>Generated: ${new Date().toLocaleDateString('en-IN')}</div>
-      <div>Session: ${settings.academic_year}</div>
+      <div>Generated: ${esc(new Date().toLocaleDateString('en-IN'))}</div>
+      <div>Session: ${esc(settings.academic_year)}</div>
     </div>
   </div>
   <div class="summary">

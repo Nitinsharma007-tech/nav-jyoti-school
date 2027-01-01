@@ -7,11 +7,12 @@ import { Calendar, MapPin, Clock, Sparkles } from 'lucide-react';
 
 export const EventsPage: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'past'>('all');
-  const [events, setEvents] = useState<SchoolEvent[]>(defaultEvents);
+  const [events, setEvents] = useState<SchoolEvent[]>([]);
 
   useEffect(() => {
     fetchPublicEvents().then((data) => {
       if (data !== null) setEvents(data);
+      else setEvents(defaultEvents);
     });
   }, []);
 

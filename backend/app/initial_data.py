@@ -193,12 +193,12 @@ def init_db():
             db.add(WebsiteSetting(key="initial_seed_completed", value="true"))
             db.commit()
 
-        # Ensure organized upload folders exist for school management and all existing students
+        # Ensure organized local upload folders exist (fast local check; Google Drive syncs on create/upload/promote)
         from app.core.storage import ensure_base_upload_folders, ensure_student_folder
         from app.models.student import Student
-        ensure_base_upload_folders()
+        ensure_base_upload_folders(sync_gdrive=False)
         for st in db.query(Student).all():
-            ensure_student_folder(st.class_name, st.full_name, st.admission_no)
+            ensure_student_folder(st.class_name, st.full_name, st.admission_no, sync_gdrive=False)
 
         print("Database initialization and initial seeding complete!")
     finally:

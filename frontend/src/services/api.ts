@@ -8,7 +8,7 @@ import type {
   SchoolSettings
 } from '../types';
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 function getAuthHeaders(token?: string | null): Record<string, string> {
   const authToken = token || localStorage.getItem('admin_token');
@@ -51,25 +51,16 @@ export async function getCurrentAdmin() {
 
 // ================= CONTACT ENQUIRIES =================
 export async function submitContactEnquiry(data: ContactEnquirySubmission) {
-  try {
-    const res = await fetch(`${API_BASE}/enquiries/contact`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Failed to submit contact enquiry');
-    }
-    return await res.json();
-  } catch (err: any) {
-    console.warn('API error, persisting to local storage backup:', err);
-    const mockRef = `NJC-${Date.now().toString().slice(-6)}`;
-    const stored = JSON.parse(localStorage.getItem('nj_contact_enquiries') || '[]');
-    stored.push({ ...data, reference_id: mockRef, created_at: new Date().toISOString(), status: 'Pending' });
-    localStorage.setItem('nj_contact_enquiries', JSON.stringify(stored));
-    return { success: true, reference_id: mockRef, message: 'Enquiry received successfully' };
+  const res = await fetch(`${API_BASE}/enquiries/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to submit contact enquiry. Please try again.');
   }
+  return await res.json();
 }
 
 export async function fetchContactEnquiries(token?: string, search?: string, status?: string) {
@@ -108,25 +99,16 @@ export async function deleteContactEnquiry(id: number) {
 
 // ================= ADMISSION ENQUIRIES =================
 export async function submitAdmissionEnquiry(data: AdmissionEnquirySubmission) {
-  try {
-    const res = await fetch(`${API_BASE}/enquiries/admission`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Failed to submit admission enquiry');
-    }
-    return await res.json();
-  } catch (err: any) {
-    console.warn('API error, persisting to local storage backup:', err);
-    const mockRef = `NJA-${Date.now().toString().slice(-6)}`;
-    const stored = JSON.parse(localStorage.getItem('nj_admission_enquiries') || '[]');
-    stored.push({ ...data, reference_id: mockRef, created_at: new Date().toISOString(), status: 'Pending' });
-    localStorage.setItem('nj_admission_enquiries', JSON.stringify(stored));
-    return { success: true, reference_id: mockRef, message: 'Admission application received successfully' };
+  const res = await fetch(`${API_BASE}/enquiries/admission`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to submit admission enquiry. Please try again.');
   }
+  return await res.json();
 }
 
 export async function fetchAdmissionEnquiries(token?: string, search?: string, status?: string) {

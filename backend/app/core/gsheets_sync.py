@@ -1,0 +1,211 @@
+import csv
+import os
+import re
+from datetime import datetime
+from typing import Dict, List, Optional
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
+from googleapiclient.discovery import build
+from sqlalchemy.orm import selectinload
+
+from app.core.config import settings
+from app.core.gdrive import SCOPES, gdrive_enabled
+
+CLASS_SORT_ORDER = [
+    "Nursery", "LKG", "UKG",
+    "Class I", "Class II", "Class III", "Class IV", "Class V",
+    "Class VI", "Class VII", "Class VIII", "Class IX", "Class X",
+    "Class XI", "Class XII", "Alumni",
+]
+
+MONTH_COLUMNS = [
+    (4, "Apr"), (5, "May"), (6, "Jun"), (7, "Jul"),
+    (8, "Aug"), (9, "Sep"), (10, "Oct"), (11, "Nov"),
+    (12, "Dec"), (1, "Jan"), (2, "Feb"), (3, "Mar"),
+]
+
+SHEET_TITLE = "Fee Ledger"
+
+
+def _natural_key(val: str):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", val or "")]
+
+
+def _class_rank(cls_name: str) -> tuple[int, str]:
+    try:
+        return (CLASS_SORT_ORDER.index(cls_name), cls_name)
+    except ValueError:
+        return (999, cls_name or "")
+
+
+def _get_credentials() -> Credentials:
+    creds = Credentials(
+        token=None,
+        refresh_token=settings.GDRIVE_REFRESH_TOKEN,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=settings.GDRIVE_CLIENT_ID,
+        client_secret=settings.GDRIVE_CLIENT_SECRET,
+    )
+    if not creds.valid:
+        creds.refresh(Request())
+    return creds
+
+
+def _parse_month(date_str: str) -> Optional[int]:
+    raw = (date_str or "").strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(raw[:10], fmt).month
+        except ValueError:
+            continue
+    return None
+
+
+def _get_or_create_spreadsheet_id(db, sheets_svc, drive_svc) -> str:
+    from app.models.settings import WebsiteSetting
+
+    if settings.GSHEETS_FEE_SPREADSHEET_ID:
+        return settings.GSHEETS_FEE_SPREADSHEET_ID.strip()
+
+    setting = db.query(WebsiteSetting).filter(WebsiteSetting.key == "gsheets_fee_spreadsheet_id").first()
+    if setting and setting.value:
+        return setting.value.strip()
+
+    # Create a new Google Spreadsheet inside GDRIVE_ROOT_FOLDER_ID
+    body = {
+        "properties": {"title": "Nav Jyoti - Fee Ledger Backup"},
+        "sheets": [{"properties": {"title": SHEET_TITLE, "gridProperties": {"frozenRowCount": 1}}}],
+    }
+    created = sheets_svc.spreadsheets().create(body=body, fields="spreadsheetId").execute()
+    spreadsheet_id = created["spreadsheetId"]
+
+    # Move it into GDRIVE_ROOT_FOLDER_ID so the user sees it in Nav Jyoti Data
+    if settings.GDRIVE_ROOT_FOLDER_ID:
+        try:
+            file_meta = drive_svc.files().get(fileId=spreadsheet_id, fields="parents").execute()
+            prev_parents = ",".join(file_meta.get("parents", []))
+            drive_svc.files().update(
+                fileId=spreadsheet_id,
+                addParents=settings.GDRIVE_ROOT_FOLDER_ID,
+                removeParents=prev_parents,
+                fields="id",
+            ).execute()
+        except Exception:
+            pass
+
+    if setting:
+        setting.value = spreadsheet_id
+    else:
+        db.add(WebsiteSetting(key="gsheets_fee_spreadsheet_id", value=spreadsheet_id))
+    db.commit()
+    return spreadsheet_id
+
+
+def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
+    from app.models.student import Student
+
+    students: List[Student] = (
+        db.query(Student)
+        .options(selectinload(Student.fee_payments))
+        .all()
+    )
+    students.sort(key=lambda s: (_class_rank(s.class_name), _natural_key(s.roll_no)))
+
+    header = [
+        "Class", "Section", "Roll No", "Admission No", "Student Name",
+        "Father's Name", "Phone", "Total Fee (INR)", "Opening Paid (INR)",
+        *[label for _, label in MONTH_COLUMNS],
+        "Total Paid (INR)", "Net Balance Left (INR)", "Status",
+    ]
+
+    rows: List[List[object]] = [header]
+    for st in students:
+        month_totals: Dict[int, float] = {m: 0.0 for m, _ in MONTH_COLUMNS}
+        receipts_paid = 0.0
+        for p in (st.fee_payments or []):
+            amt = float(p.amount_paid or 0.0)
+            receipts_paid += amt
+            m = _parse_month(p.payment_date)
+            if m in month_totals:
+                month_totals[m] += amt
+
+        opening = float(st.opening_paid or 0.0)
+        total_paid = opening + receipts_paid
+        annual_fee = float(st.annual_fee or 0.0)
+        balance_left = max(0.0, annual_fee - total_paid)
+
+        rows.append([
+            st.class_name,
+            st.section,
+            st.roll_no,
+            st.admission_no,
+            st.full_name,
+            st.father_name or "",
+            st.phone or "",
+            annual_fee,
+            opening,
+            *[month_totals[m] for m, _ in MONTH_COLUMNS],
+            total_paid,
+            balance_left,
+            st.status or "Active",
+        ])
+    return rows, len(students)
+
+
+def _write_local_fee_ledger(rows: List[List[object]]) -> str:
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    local_path = os.path.join(settings.UPLOAD_DIR, "NavJyoti_Fee_Ledger_Backup.csv")
+    with open(local_path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerows(rows)
+    return local_path
+
+
+def sync_fee_sheet() -> dict:
+    """Sync all students, 12-month fee collections, and net balances to local UPLOAD_DIR and Google Sheets."""
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        rows, student_count = _build_fee_ledger_rows(db)
+        local_path = _write_local_fee_ledger(rows)
+
+        if not gdrive_enabled():
+            return {"local_path": local_path, "rows_synced": student_count, "gsheets": "skipped"}
+
+        try:
+            creds = _get_credentials()
+            sheets_svc = build("sheets", "v4", credentials=creds, cache_discovery=False)
+            drive_svc = build("drive", "v3", credentials=creds, cache_discovery=False)
+
+            spreadsheet_id = _get_or_create_spreadsheet_id(db, sheets_svc, drive_svc)
+
+            # Clear existing sheet contents and write fresh rows
+            sheets_svc.spreadsheets().values().clear(
+                spreadsheetId=spreadsheet_id,
+                range=f"'{SHEET_TITLE}'!A:Z",
+                body={},
+            ).execute()
+
+            sheets_svc.spreadsheets().values().update(
+                spreadsheetId=spreadsheet_id,
+                range=f"'{SHEET_TITLE}'!A1",
+                valueInputOption="USER_ENTERED",
+                body={"values": rows},
+            ).execute()
+
+            return {
+                "local_path": local_path,
+                "spreadsheet_id": spreadsheet_id,
+                "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}",
+                "rows_synced": student_count,
+            }
+        except Exception as exc:
+            print(f"[Google Sheets Sync Skipped] Enable Google Sheets API & re-run auth_gdrive.py: {exc}")
+            return {
+                "local_path": local_path,
+                "rows_synced": student_count,
+                "gsheets_error": str(exc),
+            }
+    finally:
+        db.close()

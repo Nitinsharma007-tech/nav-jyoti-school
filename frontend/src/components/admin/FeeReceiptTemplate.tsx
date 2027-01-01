@@ -115,6 +115,15 @@ function formatOtherFees(s: {
   return net < 0 ? `-₹${Math.abs(net).toLocaleString('en-IN')}` : `₹${net.toLocaleString('en-IN')}`;
 }
 
+function escHtml(v: unknown): string {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function buildStandaloneReceiptHtml(
   receipt: FeePaymentRecord,
   student: Partial<StudentRecord>,
@@ -145,7 +154,7 @@ function buildStandaloneReceiptHtml(
           const sr = String(srCounter++).padStart(2, '0');
           return `<tr>
             <td style="padding:8px 14px;font-size:12px;color:#64748b;border-bottom:1px solid #f1f5f9;">${sr}</td>
-            <td style="padding:8px 14px;font-size:12.5px;color:${row.isDiscount ? '#047857' : '#1e293b'};border-bottom:1px solid #f1f5f9;">${row.label}</td>
+            <td style="padding:8px 14px;font-size:12.5px;color:${row.isDiscount ? '#047857' : '#1e293b'};border-bottom:1px solid #f1f5f9;">${escHtml(row.label)}</td>
             <td style="padding:8px 14px;font-size:12.5px;text-align:right;font-weight:600;color:${row.isDiscount ? '#047857' : '#0f2537'};border-bottom:1px solid #f1f5f9;">${row.isDiscount ? '-' : ''}&#8377;${row.amount.toLocaleString('en-IN')}</td>
           </tr>`;
         })
@@ -164,7 +173,7 @@ function buildStandaloneReceiptHtml(
           return `<tr>
             <td style="padding:8px 14px;font-size:12px;color:#64748b;border-bottom:1px solid #f1f5f9;">${sr}</td>
             <td style="padding:8px 14px;font-size:12.5px;color:#1e293b;border-bottom:1px solid #f1f5f9;">
-              <strong>Sibling: ${sb.full_name}</strong> (${sb.class_name} ${sb.section} &bull; Roll ${sb.roll_no})
+              <strong>Sibling: ${escHtml(sb.full_name)}</strong> (${escHtml(sb.class_name)} ${escHtml(sb.section)} &bull; Roll ${escHtml(sb.roll_no)})
               ${parts.length > 0 ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${parts.join(' &bull; ')}</div>` : ''}
             </td>
             <td style="padding:8px 14px;font-size:12.5px;text-align:right;font-weight:600;color:#0f2537;border-bottom:1px solid #f1f5f9;">&#8377;${Number(sb.annual_fee).toLocaleString('en-IN')}</td>
@@ -357,25 +366,25 @@ function buildStandaloneReceiptHtml(
       <div class="brand">
         <img src="${logoUrl}" alt="School Logo" />
         <div>
-          <h1>${settings.school_name}</h1>
-          <p>${settings.address}</p>
-          <p>Email: ${settings.email} &bull; Phone: ${settings.phone}</p>
+          <h1>${escHtml(settings.school_name)}</h1>
+          <p>${escHtml(settings.address)}</p>
+          <p>Email: ${escHtml(settings.email)} &bull; Phone: ${escHtml(settings.phone)}</p>
         </div>
       </div>
       <div class="receipt-badge">
         <span class="pill">Official Fee Receipt</span>
-        <div class="no">${receipt.receipt_no}</div>
-        <div class="session">Session: ${settings.academic_year}</div>
+        <div class="no">${escHtml(receipt.receipt_no)}</div>
+        <div class="session">Session: ${escHtml(settings.academic_year)}</div>
       </div>
     </div>
 
     <div class="meta-grid">
-      <div class="meta-row"><span class="meta-label">Student Name</span><span class="meta-val">${student.full_name || '—'}</span></div>
-      <div class="meta-row"><span class="meta-label">Receipt Date</span><span class="meta-val">${receipt.payment_date}</span></div>
-      <div class="meta-row"><span class="meta-label">Class &amp; Section</span><span class="meta-val">${student.class_name || '—'} (${student.section || 'A'})</span></div>
-      <div class="meta-row"><span class="meta-label">Roll Number</span><span class="meta-val">${student.roll_no || '—'}</span></div>
-      <div class="meta-row"><span class="meta-label">Admission No</span><span class="meta-val">${student.admission_no || '—'}</span></div>
-      <div class="meta-row"><span class="meta-label">Father's Name</span><span class="meta-val">${student.father_name || '—'}</span></div>
+      <div class="meta-row"><span class="meta-label">Student Name</span><span class="meta-val">${escHtml(student.full_name || '—')}</span></div>
+      <div class="meta-row"><span class="meta-label">Receipt Date</span><span class="meta-val">${escHtml(receipt.payment_date)}</span></div>
+      <div class="meta-row"><span class="meta-label">Class &amp; Section</span><span class="meta-val">${escHtml(student.class_name || '—')} (${escHtml(student.section || 'A')})</span></div>
+      <div class="meta-row"><span class="meta-label">Roll Number</span><span class="meta-val">${escHtml(student.roll_no || '—')}</span></div>
+      <div class="meta-row"><span class="meta-label">Admission No</span><span class="meta-val">${escHtml(student.admission_no || '—')}</span></div>
+      <div class="meta-row"><span class="meta-label">Father's Name</span><span class="meta-val">${escHtml(student.father_name || '—')}</span></div>
     </div>
 
     <div class="table-wrap">
@@ -383,7 +392,7 @@ function buildStandaloneReceiptHtml(
         <thead>
           <tr>
             <th style="width:60px;">Sr.</th>
-            <th>Fee Particulars &amp; Breakdown (${receipt.payment_mode})</th>
+            <th>Fee Particulars &amp; Breakdown (${escHtml(receipt.payment_mode)})</th>
             <th style="text-align:right;width:150px;">Amount (INR)</th>
           </tr>
         </thead>
@@ -395,8 +404,8 @@ function buildStandaloneReceiptHtml(
           <tr style="background:#ecfdf5;">
             <td style="padding:11px 14px;font-size:12px;font-weight:700;color:#065f46;">Paid</td>
             <td style="padding:11px 14px;font-size:13px;color:#065f46;">
-              <strong>Receiving Amount &mdash; ${receipt.fee_period}</strong>
-              <div style="font-size:11px;color:#047857;margin-top:2px;">Mode: ${receipt.payment_mode}${receipt.remarks ? ` &bull; ${receipt.remarks}` : ''}</div>
+              <strong>Receiving Amount &mdash; ${escHtml(receipt.fee_period)}</strong>
+              <div style="font-size:11px;color:#047857;margin-top:2px;">Mode: ${escHtml(receipt.payment_mode)}${receipt.remarks ? ` &bull; ${escHtml(receipt.remarks)}` : ''}</div>
             </td>
             <td style="padding:11px 14px;text-align:right;font-weight:800;font-size:15px;color:#065f46;">${student.annual_fee !== undefined ? '-' : ''}&#8377;${amount.toLocaleString('en-IN')}</td>
           </tr>

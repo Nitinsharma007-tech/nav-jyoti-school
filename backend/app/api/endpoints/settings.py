@@ -37,7 +37,15 @@ def get_public_settings(db: Session = Depends(get_db)):
         "hero_headline": "Inspiring Academic Distinction & Moral Integrity",
         "hero_subheading": "Empowering students in Samalkha with modern learning methodologies, strong moral foundations, and supportive faculty mentorship.",
     }
-    merged = {**defaults, **settings_db}
+    PUBLIC_ALLOWED_KEYS = {
+        "school_name", "tagline", "location", "address", "email", "phone",
+        "office_hours", "google_map_embed_url", "admission_open", "academic_year",
+        "director_name", "director_image", "director_quote", "director_message",
+        "principal_name", "principal_image", "principal_quote", "principal_message",
+        "hero_headline", "hero_subheading",
+    }
+    filtered_db = {k: v for k, v in settings_db.items() if k in PUBLIC_ALLOWED_KEYS}
+    merged = {**defaults, **filtered_db}
     merged["admission_open"] = str(merged.get("admission_open", "true")).lower() == "true"
     return merged
 

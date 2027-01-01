@@ -11,11 +11,12 @@ import { FadeInReveal } from '../common/MotionPrimitives';
 export const GalleryPreview: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(defaultGallery);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
 
   useEffect(() => {
     fetchPublicGallery().then((data) => {
       if (data !== null) setGalleryItems(data);
+      else setGalleryItems(defaultGallery);
     });
   }, []);
 
