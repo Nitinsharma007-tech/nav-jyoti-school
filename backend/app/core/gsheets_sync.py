@@ -117,18 +117,33 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
         if st.family_group_id:
             family_groups.setdefault(st.family_group_id, []).append(st)
 
-    family_totals_map: Dict[str, tuple[float, float, float]] = {}
+    family_totals_map: Dict[str, tuple[float, float, float, float, float]] = {}
     for gid, members in family_groups.items():
         fam_fee = sum(float(m.annual_fee or 0.0) for m in members)
+        fam_pending = sum(float(m.previous_year_debt or 0.0) for m in members)
+        fam_session = sum(
+            max(
+                0.0,
+                float(m.tuition_fee or 0.0)
+                + float(m.transport_fee or 0.0)
+                + float(m.dress_fee or 0.0)
+                + float(m.admission_fee or 0.0)
+                + float(m.additional_charges or 0.0)
+                - float(m.concession or 0.0),
+            )
+            for m in members
+        )
         fam_paid = sum(
             float(m.opening_paid or 0.0) + sum(float(p.amount_paid or 0.0) for p in (m.fee_payments or []))
             for m in members
         )
-        family_totals_map[gid] = (fam_fee, fam_paid, max(0.0, fam_fee - fam_paid))
+        family_totals_map[gid] = (fam_fee, fam_pending, fam_session, fam_paid, max(0.0, fam_fee - fam_paid))
 
     header = [
         "Class", "Section", "Roll No", "Admission No", "Student Name",
-        "Father's Name", "Phone", "Total Fee (INR)", "Opening Paid (INR)",
+        "Father's Name", "Phone", "Total Fee (INR)",
+        "Previous Pending Fee (INR)", "Current Session Fee (INR)",
+        "Opening Paid (INR)",
         *[label for _, label in MONTH_COLUMNS],
         "Total Paid (INR)", "Net Balance Left (INR)", "Status",
     ]
@@ -147,12 +162,24 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
         opening = float(st.opening_paid or 0.0)
         total_paid = opening + receipts_paid
         annual_fee = float(st.annual_fee or 0.0)
+        pending_fee = float(st.previous_year_debt or 0.0)
+        session_fee = max(
+            0.0,
+            float(st.tuition_fee or 0.0)
+            + float(st.transport_fee or 0.0)
+            + float(st.dress_fee or 0.0)
+            + float(st.admission_fee or 0.0)
+            + float(st.additional_charges or 0.0)
+            - float(st.concession or 0.0),
+        )
         balance_left = max(0.0, annual_fee - total_paid)
 
         if st.family_group_id and st.family_group_id in family_totals_map:
-            display_total_fee, display_total_paid, display_balance_left = family_totals_map[st.family_group_id]
+            display_total_fee, display_pending, display_session, display_total_paid, display_balance_left = family_totals_map[st.family_group_id]
         else:
-            display_total_fee, display_total_paid, display_balance_left = annual_fee, total_paid, balance_left
+            display_total_fee, display_pending, display_session, display_total_paid, display_balance_left = (
+                annual_fee, pending_fee, session_fee, total_paid, balance_left
+            )
 
         rows.append([
             st.class_name,
@@ -163,6 +190,8 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
             st.father_name or "",
             st.phone or "",
             display_total_fee,
+            display_pending,
+            display_session,
             opening,
             *[month_totals[m] for m, _ in MONTH_COLUMNS],
             display_total_paid,
