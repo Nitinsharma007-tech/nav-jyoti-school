@@ -111,11 +111,26 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
     )
     students.sort(key=lambda s: (_class_rank(s.class_name), _natural_key(s.roll_no)))
 
+    # Precompute family totals for linked siblings
+    family_groups: Dict[str, List[Student]] = {}
+    for st in students:
+        if st.family_group_id:
+            family_groups.setdefault(st.family_group_id, []).append(st)
+
+    family_balance_map: Dict[str, float] = {}
+    for gid, members in family_groups.items():
+        fam_fee = sum(float(m.annual_fee or 0.0) for m in members)
+        fam_paid = sum(
+            float(m.opening_paid or 0.0) + sum(float(p.amount_paid or 0.0) for p in (m.fee_payments or []))
+            for m in members
+        )
+        family_balance_map[gid] = max(0.0, fam_fee - fam_paid)
+
     header = [
         "Class", "Section", "Roll No", "Admission No", "Student Name",
         "Father's Name", "Phone", "Total Fee (INR)", "Opening Paid (INR)",
         *[label for _, label in MONTH_COLUMNS],
-        "Total Paid (INR)", "Net Balance Left (INR)", "Status",
+        "Total Paid (INR)", "Net Balance Left (INR)", "Family Balance Left (INR)", "Status",
     ]
 
     rows: List[List[object]] = [header]
@@ -133,6 +148,11 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
         total_paid = opening + receipts_paid
         annual_fee = float(st.annual_fee or 0.0)
         balance_left = max(0.0, annual_fee - total_paid)
+        family_balance_left = (
+            family_balance_map[st.family_group_id]
+            if st.family_group_id and st.family_group_id in family_balance_map
+            else balance_left
+        )
 
         rows.append([
             st.class_name,
@@ -147,6 +167,7 @@ def _build_fee_ledger_rows(db) -> tuple[List[List[object]], int]:
             *[month_totals[m] for m, _ in MONTH_COLUMNS],
             total_paid,
             balance_left,
+            family_balance_left,
             st.status or "Active",
         ])
     return rows, len(students)
