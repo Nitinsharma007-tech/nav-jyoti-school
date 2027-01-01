@@ -825,6 +825,7 @@ def add_transport_village(
 @router.delete("/fee-master/villages/{village_id}")
 def delete_transport_village(
     village_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1398,6 +1399,7 @@ def get_student_fees(
 def link_sibling(
     student_id: int,
     payload: SiblingLinkRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
@@ -1434,6 +1436,7 @@ def link_sibling(
 def unlink_sibling(
     student_id: int,
     sibling_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
 ):
