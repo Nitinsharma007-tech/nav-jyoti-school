@@ -9,6 +9,8 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: BACKEND_CORS_ORIGINS
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: SECRET_KEY
