@@ -1611,7 +1611,14 @@ def record_fee_payment(
         db.flush()
 
     today_str = payload.payment_date or datetime.now().strftime("%Y-%m-%d")
-    base_receipt_no = f"NJR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+    custom_receipt = (payload.receipt_no or "").strip()
+    if custom_receipt:
+        existing_receipt = db.query(FeePayment).filter(FeePayment.receipt_no == custom_receipt).first()
+        if existing_receipt:
+            raise HTTPException(status_code=400, detail=f"Receipt No '{custom_receipt}' already exists.")
+        base_receipt_no = custom_receipt
+    else:
+        base_receipt_no = f"NJR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
     collector = admin.full_name or admin.username
 
     siblings: List[Student] = []

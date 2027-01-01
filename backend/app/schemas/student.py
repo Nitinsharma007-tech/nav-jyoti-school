@@ -153,6 +153,7 @@ class FeeStructureUpdate(BaseModel):
 
 class FeePaymentCreate(BaseModel):
     amount_paid: float = Field(..., gt=0)
+    receipt_no: Optional[str] = None
     payment_mode: str = "Cash"
     fee_period: str = "Tuition Fee"
     payment_date: Optional[str] = None

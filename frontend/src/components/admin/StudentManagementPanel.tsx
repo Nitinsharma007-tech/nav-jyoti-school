@@ -138,6 +138,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const [recentReceipts, setRecentReceipts] = useState<any[]>([]);
   const [feeForm, setFeeForm] = useState({
     amount_paid: '',
+    receipt_no: '',
     payment_mode: 'Cash',
     fee_period: 'Tuition Fee - Q1',
     payment_date: new Date().toISOString().split('T')[0],
@@ -468,6 +469,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     try {
       const res = await recordStudentFeePayment(selectedFeeStudent.id, {
         amount_paid: amount,
+        receipt_no: feeForm.receipt_no.trim() || undefined,
         payment_mode: feeForm.payment_mode,
         fee_period: feeForm.fee_period,
         payment_date: feeForm.payment_date,
@@ -480,7 +482,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
       setFeeLookupResults((prev) => prev.map((s) => (s.id === res.student.id ? res.student : s)));
       setStudents((prev) => prev.map((s) => (s.id === res.student.id ? res.student : s)));
       setActiveReceipt({ receipt: res.receipt, student: res.student });
-      setFeeForm((prev) => ({ ...prev, amount_paid: '', remarks: '', concession: '', concession_note: '' }));
+      setFeeForm((prev) => ({ ...prev, amount_paid: '', receipt_no: '', remarks: '', concession: '', concession_note: '' }));
       onFeedback('success', `Fee recorded! Digital Receipt ${res.receipt.receipt_no} generated.`);
       loadFeeData();
     } catch (err: any) {
@@ -1209,6 +1211,19 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                         value={feeForm.payment_date}
                         onChange={(e) => setFeeForm({ ...feeForm, payment_date: e.target.value })}
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                        Receipt Number (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={feeForm.receipt_no}
+                        onChange={(e) => setFeeForm({ ...feeForm, receipt_no: e.target.value })}
+                        placeholder="Leave blank to auto-generate (or enter manual receipt no, e.g. 1045)"
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
                       />
                     </div>
                   </div>

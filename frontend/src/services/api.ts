@@ -684,6 +684,7 @@ export async function recordStudentFeePayment(
   studentId: number,
   payload: {
     amount_paid: number;
+    receipt_no?: string;
     payment_mode: string;
     fee_period: string;
     payment_date?: string;
