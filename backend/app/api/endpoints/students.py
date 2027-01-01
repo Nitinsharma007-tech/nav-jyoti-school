@@ -383,6 +383,35 @@ def list_students(
     return [_serialize_student(s, siblings_by_group=siblings_by_group) for s in students]
 
 
+_ROMAN_TO_INT = {
+    "i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6,
+    "vii": 7, "viii": 8, "ix": 9, "x": 10, "xi": 11, "xii": 12,
+}
+
+
+def _class_sort_key(cls_name: str):
+    """Sort school classes in academic sequence: Nursery -> LKG -> UKG -> 1st/I -> ... -> 12th/XII -> Alumni."""
+    s = (cls_name or "").strip().lower()
+    if s.startswith("nursery"):
+        rank = 0
+    elif s.startswith("lkg"):
+        rank = 1
+    elif s.startswith("ukg"):
+        rank = 2
+    elif s == "alumni":
+        rank = 99
+    else:
+        m_num = re.match(r"^(?:class\s+)?(\d+)(?:st|nd|rd|th)?\b", s)
+        m_rom = re.match(r"^(?:class\s+)?(xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b", s)
+        if m_num:
+            rank = 2 + int(m_num.group(1))
+        elif m_rom:
+            rank = 2 + _ROMAN_TO_INT[m_rom.group(1)]
+        else:
+            rank = 50
+    return (rank, s)
+
+
 @router.get("/classes")
 def get_class_summary(
     db: Session = Depends(get_db),
@@ -391,9 +420,9 @@ def get_class_summary(
     rows = (
         db.query(Student.class_name, func.count(Student.id))
         .group_by(Student.class_name)
-        .order_by(Student.class_name.asc())
         .all()
     )
+    rows.sort(key=lambda r: _class_sort_key(r[0]))
     total = sum(count for _, count in rows)
     return {
         "total": total,
