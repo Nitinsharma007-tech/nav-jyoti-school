@@ -1181,14 +1181,14 @@ def trigger_manual_storage_sync(admin: User = Depends(get_current_active_admin))
     """Manually trigger full Neon <-> local Data/ <-> Google Drive & Google Sheets sync."""
     from app.core.storage import sync_all_storage
     storage_res = sync_all_storage()
-    sheet_res = sync_fee_sheet()
+    sheet_res = sync_fee_sheet(pull_sheet_totals=True)
     return {"storage": storage_res, "sheet": sheet_res}
 
 
 @router.post("/sync-fee-sheet")
 def trigger_fee_sheet_sync(admin: User = Depends(get_current_active_admin)):
-    """Manually sync all students & 12-month fee ledger to Google Sheets."""
-    return sync_fee_sheet()
+    """Pull Total Fee edits from Google Sheets into Neon, then push authoritative fee ledger back."""
+    return sync_fee_sheet(pull_sheet_totals=True)
 
 
 @router.post("/import", response_model=ImportStudentsResponse)

@@ -21,7 +21,7 @@ async def _hourly_storage_sync_loop():
         await asyncio.sleep(3600)
         try:
             result = await asyncio.to_thread(sync_all_storage)
-            sheet_res = await asyncio.to_thread(sync_fee_sheet)
+            sheet_res = await asyncio.to_thread(sync_fee_sheet, True)
             print(f"[Hourly Storage & Sheet Sync] storage={result} sheet={sheet_res}")
         except Exception as exc:
             print(f"[Hourly Storage Sync Error] {exc}")

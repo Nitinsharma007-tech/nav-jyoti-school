@@ -1,4 +1,5 @@
 import io
+import time
 from typing import Optional, Tuple
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
@@ -13,6 +14,8 @@ SCOPES = [
 ]
 FOLDER_MIME = "application/vnd.google-apps.folder"
 _FOLDER_CACHE: dict[tuple[str, str], str] = {}
+MAX_STORAGE_BYTES = 14 * 1024 * 1024 * 1024  # 14 GB hard cap (1 GB safety buffer under 15 GB)
+_QUOTA_CACHE: dict = {"ts": 0.0, "data": None}
 
 
 def gdrive_enabled() -> bool:
@@ -182,3 +185,31 @@ def delete_gdrive_folder(folder_path: str, cleanup_empty_parent: bool = True) ->
         if not children:
             service.files().delete(fileId=parent_id).execute()
             _FOLDER_CACHE.pop((parent_parent_id, parts[-2]), None)
+
+
+def get_gdrive_storage_usage(force_refresh: bool = False) -> Optional[dict]:
+    """Fetch Google Drive account storageQuota (cached for 60s)."""
+    if not gdrive_enabled():
+        return None
+    now = time.time()
+    if not force_refresh and _QUOTA_CACHE["data"] and (now - _QUOTA_CACHE["ts"]) < 60:
+        return _QUOTA_CACHE["data"]
+    service = _get_drive_service()
+    about = service.about().get(fields="storageQuota(limit, usage, usageInDrive, usageInDriveTrash)").execute()
+    quota = about.get("storageQuota", {})
+    used_bytes = int(quota.get("usage", 0))
+    drive_limit = int(quota.get("limit", 15 * 1024 * 1024 * 1024))
+    effective_limit = min(MAX_STORAGE_BYTES, drive_limit) if drive_limit > 0 else MAX_STORAGE_BYTES
+    data = {
+        "used_bytes": used_bytes,
+        "limit_bytes": effective_limit,
+        "drive_total_bytes": drive_limit,
+    }
+    _QUOTA_CACHE["ts"] = now
+    _QUOTA_CACHE["data"] = data
+    return data
+
+
+def invalidate_quota_cache() -> None:
+    _QUOTA_CACHE["ts"] = 0.0
+    _QUOTA_CACHE["data"] = None

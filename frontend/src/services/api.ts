@@ -345,6 +345,25 @@ export function buildStudentUploadFolder(className?: string, fullName?: string, 
   return `student_management/${safe(className, 'Unassigned')}/${safe(fullName, 'Student')}_${safe(admissionNo, 'Pending')}`;
 }
 
+export interface StorageStatus {
+  provider: string;
+  used_bytes: number;
+  limit_bytes: number;
+  used_gb: number;
+  limit_gb: number;
+  percent_used: number;
+  warning: boolean;
+  limit_reached: boolean;
+}
+
+export async function fetchStorageStatus(): Promise<StorageStatus | null> {
+  const res = await fetch(`${API_BASE}/upload/storage-status`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) return null;
+  return await res.json();
+}
+
 export async function uploadFile(file: File, folder?: string) {
   const formData = new FormData();
   formData.append('file', file);
@@ -685,6 +704,39 @@ export async function recordStudentFeePayment(
 export async function fetchRecentFeePayments() {
   const res = await fetch(`${API_BASE}/students/fees/recent`, { headers: getAuthHeaders() });
   if (!res.ok) throw new Error('Failed to load recent fee payments');
+  return await res.json();
+}
+
+export async function syncFeeSheetNow(): Promise<{
+  local_path?: string;
+  spreadsheet_url?: string;
+  rows_synced?: number;
+  updated_from_sheet?: number;
+  gsheets_error?: string;
+}> {
+  const res = await fetch(`${API_BASE}/students/sync-fee-sheet`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to sync Google Sheet');
+  }
+  return await res.json();
+}
+
+export async function syncAllStorageNow(): Promise<{
+  storage: { students_synced: number; removed_local_orphans: number; removed_gdrive_orphans: number };
+  sheet: { rows_synced?: number; spreadsheet_url?: string; updated_from_sheet?: number; gsheets_error?: string };
+}> {
+  const res = await fetch(`${API_BASE}/students/sync-storage`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to sync Drive & folders');
+  }
   return await res.json();
 }
 

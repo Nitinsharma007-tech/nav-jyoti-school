@@ -52,6 +52,8 @@ import {
   deleteStaffMember,
   fetchAdminSettings,
   fetchStudentClasses,
+  fetchStorageStatus,
+  StorageStatus,
   uploadFile,
   getCurrentAdmin,
 } from '../../services/api';
@@ -108,6 +110,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [staff, setStaff] = useState<any[]>([]);
   const [settingsData, setSettingsData] = useState<Record<string, string>>({});
   const [studentTotal, setStudentTotal] = useState<number>(0);
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -164,7 +167,7 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cData, aData, nData, eData, gData, sData, setts, stCls] = await Promise.allSettled([
+      const [cData, aData, nData, eData, gData, sData, setts, stCls, stStorage] = await Promise.allSettled([
         fetchContactEnquiries(),
         fetchAdmissionEnquiries(),
         fetchAdminNotices(),
@@ -173,6 +176,7 @@ export const AdminDashboardPage: React.FC = () => {
         fetchAdminStaff(),
         fetchAdminSettings(),
         fetchStudentClasses(),
+        fetchStorageStatus(),
       ]);
 
       if (cData.status === 'fulfilled') setContactEnquiries(cData.value || []);
@@ -183,6 +187,7 @@ export const AdminDashboardPage: React.FC = () => {
       if (sData.status === 'fulfilled') setStaff(sData.value || []);
       if (setts.status === 'fulfilled') setSettingsData(setts.value || {});
       if (stCls.status === 'fulfilled') setStudentTotal(stCls.value?.total || 0);
+      if (stStorage.status === 'fulfilled' && stStorage.value) setStorageStatus(stStorage.value);
     } finally {
       setLoading(false);
     }
@@ -436,8 +441,37 @@ export const AdminDashboardPage: React.FC = () => {
           })}
         </nav>
 
-        {/* Bottom Actions */}
-        <div className="p-4 border-t border-white/10 space-y-2">
+        {/* Storage Quota & Bottom Actions */}
+        <div className="p-4 border-t border-white/10 space-y-2.5">
+          {storageStatus && (
+            <div className={`p-3 rounded-xl border text-[11px] space-y-1.5 ${
+              storageStatus.limit_reached
+                ? 'bg-rose-500/20 border-rose-400/40 text-rose-100'
+                : storageStatus.warning
+                ? 'bg-amber-500/20 border-amber-400/40 text-amber-100'
+                : 'bg-white/5 border-white/10 text-slate-300'
+            }`}>
+              <div className="flex items-center justify-between font-bold">
+                <span>{storageStatus.provider === 'gdrive' ? 'Google Drive' : 'Local Storage'}</span>
+                <span>{storageStatus.percent_used}%</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    storageStatus.limit_reached
+                      ? 'bg-rose-400'
+                      : storageStatus.warning
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                  }`}
+                  style={{ width: `${Math.min(100, storageStatus.percent_used)}%` }}
+                />
+              </div>
+              <div className="text-[10px] opacity-90">
+                {storageStatus.used_gb} GB / {storageStatus.limit_gb} GB limit
+              </div>
+            </div>
+          )}
           <Link
             to="/"
             target="_blank"
@@ -491,6 +525,19 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Feedback Toast */}
         <AnimatePresence>
+          {storageStatus && (storageStatus.warning || storageStatus.limit_reached) && (
+            <div className={`mx-4 sm:mx-8 mt-4 p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${
+              storageStatus.limit_reached
+                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}>
+              <span>
+                {storageStatus.limit_reached
+                  ? `Storage Limit Reached (${storageStatus.used_gb} GB / ${storageStatus.limit_gb} GB): New uploads are blocked to protect your 15 GB Google Drive quota.`
+                  : `Storage Warning: ${storageStatus.used_gb} GB of ${storageStatus.limit_gb} GB used (${storageStatus.percent_used}%).`}
+              </span>
+            </div>
+          )}
           {feedback && (
             <motion.div
               initial={{ opacity: 0, y: -12 }}

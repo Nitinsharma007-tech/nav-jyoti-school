@@ -41,6 +41,8 @@ import {
   importStudentsFile,
   recordStudentFeePayment,
   fetchRecentFeePayments,
+  syncFeeSheetNow,
+  syncAllStorageNow,
   uploadFile,
   buildStudentUploadFolder,
   extractStudentDocument,
@@ -147,6 +149,9 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const [feeSibStudents, setFeeSibStudents] = useState<StudentRecord[]>([]);
   const [selectedFeeSibId, setSelectedFeeSibId] = useState<string>('');
   const [linkingFeeSib, setLinkingFeeSib] = useState(false);
+  const [syncingSheet, setSyncingSheet] = useState(false);
+  const [syncingStorage, setSyncingStorage] = useState(false);
+  const [sheetUrl, setSheetUrl] = useState<string>('');
 
   useEffect(() => {
     if (mode !== 'fees' || !selectedFeeStudent) return;
@@ -766,14 +771,57 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
       >
         {/* Search by Class & Roll No */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
-          <div className="mb-4">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-school-blue mb-1">
-              <IndianRupee className="w-4 h-4 text-school-gold-dark" />
-              <span>Student Management • Fee Counter</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-school-blue mb-1">
+                <IndianRupee className="w-4 h-4 text-school-gold-dark" />
+                <span>Student Management • Fee Counter</span>
+              </div>
+              <h2 className="font-serif text-2xl font-bold text-school-navy">
+                Fee Collection & Digital Receipt Generator
+              </h2>
             </div>
-            <h2 className="font-serif text-2xl font-bold text-school-navy">
-              Fee Collection & Digital Receipt Generator
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {sheetUrl && (
+                <a
+                  href={sheetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold hover:bg-emerald-100"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Open Google Sheet</span>
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={syncingSheet}
+                onClick={async () => {
+                  setSyncingSheet(true);
+                  try {
+                    const res = await syncFeeSheetNow();
+                    if (res.spreadsheet_url) setSheetUrl(res.spreadsheet_url);
+                    if (selectedFeeStudent) handleFeeLookup();
+                    if (res.gsheets_error) {
+                      onFeedback('error', `Local CSV synced, but Google Sheet skipped: ${res.gsheets_error}`);
+                    } else {
+                      onFeedback(
+                        'success',
+                        `Synced ${res.rows_synced ?? 0} students!${res.updated_from_sheet ? ` Updated Total Fee for ${res.updated_from_sheet} student(s) from Google Sheet.` : ''}`
+                      );
+                    }
+                  } catch (err: any) {
+                    onFeedback('error', err.message || 'Sheet sync failed.');
+                  } finally {
+                    setSyncingSheet(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[40px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>{syncingSheet ? 'Syncing Sheet...' : 'Sync Google Sheet'}</span>
+              </button>
+            </div>
           </div>
 
           <form onSubmit={handleFeeLookup} className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
@@ -1689,15 +1737,39 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
             </h2>
           </div>
 
-          <button
-            type="button"
-            disabled={students.length === 0}
-            onClick={() => exportStudentsToExcel(sortStudentList(students, sortBy), selectedClass)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export {selectedClass === 'All' ? 'All' : selectedClass} Excel ({students.length})</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={syncingStorage}
+              onClick={async () => {
+                setSyncingStorage(true);
+                try {
+                  const res = await syncAllStorageNow();
+                  onFeedback(
+                    'success',
+                    `Drive & Data/ Synced (${res.storage.students_synced} student folders, ${res.storage.removed_local_orphans + res.storage.removed_gdrive_orphans} orphan folders cleaned)!`
+                  );
+                } catch (err: any) {
+                  onFeedback('error', err.message || 'Drive sync failed.');
+                } finally {
+                  setSyncingStorage(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-school-navy hover:bg-school-blue text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <Upload className="w-4 h-4 text-school-gold" />
+              <span>{syncingStorage ? 'Syncing Drive...' : 'Sync Drive & Folders'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={students.length === 0}
+              onClick={() => exportStudentsToExcel(sortStudentList(students, sortBy), selectedClass)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export {selectedClass === 'All' ? 'All' : selectedClass} Excel ({students.length})</span>
+            </button>
+          </div>
         </div>
 
         {/* Class Filter Pills */}

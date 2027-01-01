@@ -161,16 +161,61 @@ def _write_local_fee_ledger(rows: List[List[object]]) -> str:
     return local_path
 
 
-def sync_fee_sheet() -> dict:
-    """Sync all students, 12-month fee collections, and net balances to local UPLOAD_DIR and Google Sheets."""
+def _pull_total_fee_from_sheet(db, sheets_svc, spreadsheet_id: str) -> int:
+    """Read ONLY 'Total Fee (INR)' (col H) from Google Sheets and update matching students in Neon."""
+    from app.models.student import Student
+
+    res = sheets_svc.spreadsheets().values().get(
+        spreadsheetId=spreadsheet_id,
+        range=f"'{SHEET_TITLE}'!A2:H",
+    ).execute()
+    sheet_rows = res.get("values", [])
+    if not sheet_rows:
+        return 0
+
+    all_students: List[Student] = db.query(Student).all()
+    by_adm = {s.admission_no.strip(): s for s in all_students if s.admission_no}
+    by_cls_roll = {(s.class_name.strip(), s.roll_no.strip()): s for s in all_students}
+
+    updated = 0
+    for row in sheet_rows:
+        if len(row) < 8:
+            continue
+        cls_val = str(row[0]).strip()
+        roll_val = str(row[2]).strip()
+        adm_val = str(row[3]).strip()
+        raw_fee = str(row[7]).replace(",", "").replace("₹", "").strip()
+        if not raw_fee:
+            continue
+        try:
+            sheet_total_fee = float(raw_fee)
+        except ValueError:
+            continue
+        if sheet_total_fee < 0:
+            continue
+
+        student = by_adm.get(adm_val) or by_cls_roll.get((cls_val, roll_val))
+        if not student:
+            continue
+
+        if abs(sheet_total_fee - float(student.annual_fee or 0.0)) > 0.01:
+            student.annual_fee = sheet_total_fee
+            updated += 1
+
+    if updated > 0:
+        db.commit()
+    return updated
+
+
+def sync_fee_sheet(pull_sheet_totals: bool = False) -> dict:
+    """Sync Total Fee from Google Sheets (when pull_sheet_totals=True) and push authoritative fee ledger to Sheets & local CSV."""
     from app.core.database import SessionLocal
 
     db = SessionLocal()
     try:
-        rows, student_count = _build_fee_ledger_rows(db)
-        local_path = _write_local_fee_ledger(rows)
-
         if not gdrive_enabled():
+            rows, student_count = _build_fee_ledger_rows(db)
+            local_path = _write_local_fee_ledger(rows)
             return {"local_path": local_path, "rows_synced": student_count, "gsheets": "skipped"}
 
         try:
@@ -179,6 +224,13 @@ def sync_fee_sheet() -> dict:
             drive_svc = build("drive", "v3", credentials=creds, cache_discovery=False)
 
             spreadsheet_id = _get_or_create_spreadsheet_id(db, sheets_svc, drive_svc)
+
+            updated_from_sheet = 0
+            if pull_sheet_totals:
+                updated_from_sheet = _pull_total_fee_from_sheet(db, sheets_svc, spreadsheet_id)
+
+            rows, student_count = _build_fee_ledger_rows(db)
+            local_path = _write_local_fee_ledger(rows)
 
             # Clear existing sheet contents and write fresh rows
             sheets_svc.spreadsheets().values().clear(
@@ -199,8 +251,11 @@ def sync_fee_sheet() -> dict:
                 "spreadsheet_id": spreadsheet_id,
                 "spreadsheet_url": f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}",
                 "rows_synced": student_count,
+                "updated_from_sheet": updated_from_sheet,
             }
         except Exception as exc:
+            rows, student_count = _build_fee_ledger_rows(db)
+            local_path = _write_local_fee_ledger(rows)
             print(f"[Google Sheets Sync Skipped] Enable Google Sheets API & re-run auth_gdrive.py: {exc}")
             return {
                 "local_path": local_path,

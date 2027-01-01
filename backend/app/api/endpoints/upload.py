@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.storage import build_folder_key
-from app.core.gdrive import gdrive_enabled, upload_bytes_to_gdrive, download_gdrive_file
+from app.core.gdrive import (
+    gdrive_enabled,
+    upload_bytes_to_gdrive,
+    download_gdrive_file,
+    get_gdrive_storage_usage,
+    invalidate_quota_cache,
+    MAX_STORAGE_BYTES,
+)
 from app.core.security import get_current_active_admin, has_admin_or_signed_access
 from app.models.user import User
 
@@ -27,6 +34,50 @@ def _r2_enabled() -> bool:
         and settings.R2_BUCKET_NAME
         and settings.R2_PUBLIC_URL
     )
+
+
+def _compute_storage_status(force_refresh: bool = False) -> dict:
+    used_bytes = 0
+    limit_bytes = MAX_STORAGE_BYTES
+    provider = "local"
+
+    if gdrive_enabled():
+        try:
+            q = get_gdrive_storage_usage(force_refresh=force_refresh)
+            if q:
+                used_bytes = q["used_bytes"]
+                limit_bytes = q["limit_bytes"]
+                provider = "gdrive"
+        except Exception:
+            pass
+
+    if provider == "local" and os.path.isdir(settings.UPLOAD_DIR):
+        for root, _, files in os.walk(settings.UPLOAD_DIR):
+            for f in files:
+                try:
+                    used_bytes += os.path.getsize(os.path.join(root, f))
+                except OSError:
+                    pass
+
+    used_gb = round(used_bytes / (1024 ** 3), 3)
+    limit_gb = round(limit_bytes / (1024 ** 3), 2)
+    percent_used = round(min(100.0, (used_bytes / limit_bytes) * 100.0), 1) if limit_bytes > 0 else 0.0
+    return {
+        "provider": provider,
+        "used_bytes": used_bytes,
+        "limit_bytes": limit_bytes,
+        "used_gb": used_gb,
+        "limit_gb": limit_gb,
+        "percent_used": percent_used,
+        "warning": percent_used >= 80.0,
+        "limit_reached": used_bytes >= limit_bytes,
+    }
+
+
+@router.get("/storage-status")
+def get_storage_status(admin: User = Depends(get_current_active_admin)):
+    """Return current Google Drive / local upload storage usage against the 14 GB cap."""
+    return _compute_storage_status()
 
 
 @router.post("/")
@@ -54,6 +105,14 @@ async def upload_file(
             detail=f"File size exceeds maximum allowed limit of {settings.MAX_UPLOAD_SIZE // (1024 * 1024)} MB."
         )
 
+    # Enforce 14 GB storage limit before saving
+    status_info = _compute_storage_status()
+    if status_info["used_bytes"] + len(contents) > status_info["limit_bytes"]:
+        raise HTTPException(
+            status_code=507,
+            detail=f"Storage limit of {status_info['limit_gb']} GB reached ({status_info['used_gb']} GB used). Free up space in Google Drive before uploading."
+        )
+
     # Generate secure unique name and organized subfolder (images / documents / custom)
     unique_name = f"{uuid.uuid4().hex}{ext_lower}"
     clean_folder = build_folder_key(folder) if folder.strip() else ("images" if ext_lower in ALLOWED_IMAGE_EXTENSIONS else "documents")
@@ -74,6 +133,7 @@ async def upload_file(
                 folder_path=clean_folder,
                 make_public=is_public_school_asset,
             )
+            invalidate_quota_cache()
             url_path = f"/api/upload/gdrive/public/{file_id}" if is_public_school_asset else f"/api/upload/gdrive/{file_id}"
             return {
                 "filename": unique_name,
