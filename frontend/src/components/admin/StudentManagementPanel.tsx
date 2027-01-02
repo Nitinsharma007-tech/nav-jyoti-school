@@ -182,19 +182,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const loadDirectory = useCallback(async () => {
     setLoading(true);
     try {
-      let queryParams: { class_name?: string; section?: string; stream?: string } = {
-        class_name: selectedClass,
-      };
-      if (selectedClass !== 'All' && selectedClass.includes('||')) {
-        const [cls, sec, stm] = selectedClass.split('||');
-        queryParams = {
-          class_name: cls,
-          section: sec || '__NONE__',
-          stream: stm || '__NONE__',
-        };
-      }
       const [list, cls] = await Promise.all([
-        fetchStudents(queryParams),
+        fetchStudents({ class_name: 'All' }),
         fetchStudentClasses(),
       ]);
       setStudents(list);
@@ -204,12 +193,26 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [selectedClass, onFeedback]);
+  }, [onFeedback]);
 
   const filteredDirectoryStudents = useMemo(() => {
+    let base = students;
+    if (selectedClass !== 'All') {
+      if (selectedClass.includes('||')) {
+        const [cls, sec, stm] = selectedClass.split('||');
+        base = base.filter(
+          (st) =>
+            st.class_name === cls &&
+            (st.section || '').trim() === sec &&
+            (st.stream || '').trim() === stm
+        );
+      } else {
+        base = base.filter((st) => st.class_name === selectedClass);
+      }
+    }
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((st) =>
+    if (!q) return base;
+    return base.filter((st) =>
       [
         st.full_name,
         st.roll_no,
@@ -222,7 +225,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         st.stream,
       ].some((v) => String(v || '').toLowerCase().includes(q))
     );
-  }, [students, searchQuery]);
+  }, [students, selectedClass, searchQuery]);
 
   const loadFeeData = useCallback(async () => {
     try {
