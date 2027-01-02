@@ -1136,30 +1136,79 @@ Write-Output $res.Text
     return ""
 
 
+def _extract_text_via_ocr_space(contents: bytes, filename: str) -> str:
+    """Cross-platform OCR via OCR.space REST API (runs on Render Linux with 0 MB local model RAM)."""
+    try:
+        import httpx
+        api_key = os.getenv("OCR_SPACE_API_KEY", "helloworld")
+        with httpx.Client(timeout=20.0) as client:
+            resp = client.post(
+                "https://api.ocr.space/parse/image",
+                data={"apikey": api_key, "language": "eng", "OCREngine": "2"},
+                files={"file": (filename or "document.jpg", contents)},
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                parsed = data.get("ParsedResults") or []
+                if parsed and isinstance(parsed, list):
+                    return "\n".join(str(p.get("ParsedText") or "") for p in parsed).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _extract_document_text(contents: bytes, ext_lower: str, filename: str, file_path: Optional[str] = None) -> str:
+    text = ""
+    if ext_lower == ".pdf":
+        text = _extract_text_from_pdf(contents)
+        if not text.strip():
+            text = _extract_text_via_ocr_space(contents, filename)
+    elif ext_lower == ".docx":
+        text = _extract_text_from_docx(contents)
+    elif ext_lower == ".txt":
+        text = contents.decode("utf-8", errors="ignore")
+    elif ext_lower in {".jpg", ".jpeg", ".png", ".webp"}:
+        if file_path:
+            text = _extract_text_via_windows_ocr(file_path)
+        if not text.strip():
+            text = _extract_text_via_ocr_space(contents, filename)
+    return text
+
+
 def _parse_identity_fields(text: str) -> Dict[str, str]:
-    extracted = {"full_name": "", "father_name": "", "mother_name": "", "dob": ""}
+    extracted = {"full_name": "", "father_name": "", "mother_name": "", "dob": "", "aadhaar_no": "", "gender": ""}
     if not text:
         return extracted
 
     clean = re.sub(r"\s+", " ", text).strip()
 
-    # Name
+    # Aadhaar Number (12 digits, e.g. 1234 5678 9012)
+    m_aadhaar = re.search(r"\b([2-9]\d{3})\s*[- ]?\s*(\d{4})\s*[- ]?\s*(\d{4})\b", clean)
+    if m_aadhaar:
+        extracted["aadhaar_no"] = f"{m_aadhaar.group(1)} {m_aadhaar.group(2)} {m_aadhaar.group(3)}"
+
+    # Gender
+    m_gender = re.search(r"\b(Male|Female|Transgender)\b", clean, re.I)
+    if m_gender:
+        extracted["gender"] = m_gender.group(1).capitalize()
+
+    # Name (explicit label)
     m_name = re.search(
-        r"(?:Student\s*Name|Candidate\s*Name|Child\s*Name|Full\s*Name|Name)\s*[:\-]\s*([A-Za-z][A-Za-z .]{1,50}?)(?=\s+(?:Father|Mother|DOB|Date|Gender|S/O|D/O|Roll|Class|Address|Aadhaar|$))",
+        r"(?:Student\s*Name|Candidate\s*Name|Child\s*Name|Full\s*Name|Name)\s*[:\-]\s*([A-Za-z][A-Za-z .]{1,50}?)(?=\s+(?:Father|Mother|DOB|Date|Gender|S/O|D/O|C/O|Roll|Class|Address|Aadhaar|$))",
         clean,
         re.I,
     )
     if m_name:
         extracted["full_name"] = m_name.group(1).strip(" .:-")
 
-    # Father Name
+    # Father Name (including Aadhaar S/O, D/O, C/O)
     m_father = re.search(
-        r"(?:Father(?:'s)?\s*Name|F/Name|S/O|D/O|C/O)\s*[:\-]?\s*([A-Za-z][A-Za-z .]{1,50}?)(?=\s+(?:Mother|DOB|Date|Gender|Roll|Class|Address|Phone|Mobile|Aadhaar|$))",
+        r"(?:Father(?:'s)?\s*Name|F/Name|S/O|D/O|C/O)\s*[:\-]?\s*([A-Za-z][A-Za-z .]{1,50}?)(?=\s+(?:Mother|DOB|Date|Gender|Roll|Class|Address|Phone|Mobile|Aadhaar|VTC|PO|Dist|State|\d{4}|$))",
         clean,
         re.I,
     )
     if m_father:
-        extracted["father_name"] = m_father.group(1).strip(" .:-")
+        extracted["father_name"] = m_father.group(1).strip(" .:-,")
 
     # Mother Name
     m_mother = re.search(
@@ -1185,6 +1234,20 @@ def _parse_identity_fields(text: str) -> Dict[str, str]:
             extracted["dob"] = f"{parts[2]}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
         else:
             extracted["dob"] = raw_d
+
+    # Fallback Name from line-by-line Aadhaar layout (line right before DOB / Year of Birth)
+    if not extracted["full_name"]:
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        skip_words = ("government", "india", "unique", "identification", "authority", "aadhaar", "enrollment", "vid", "dob", "year", "male", "female", "address", "help@")
+        for idx, ln in enumerate(lines):
+            if re.search(r"(?:DOB|Year\s*of\s*Birth|\d{2}[/-]\d{2}[/-]\d{4})", ln, re.I):
+                for back in range(1, min(4, idx + 1)):
+                    cand = re.sub(r"[^A-Za-z .]", "", lines[idx - back]).strip()
+                    if cand and len(cand) >= 3 and not any(w in cand.lower() for w in skip_words):
+                        extracted["full_name"] = cand
+                        break
+                if extracted["full_name"]:
+                    break
 
     return extracted
 
@@ -1214,15 +1277,7 @@ async def upload_and_extract_student_document(
     with open(file_path, "wb") as f:
         f.write(contents)
 
-    text = ""
-    if ext_lower == ".pdf":
-        text = _extract_text_from_pdf(contents)
-    elif ext_lower == ".docx":
-        text = _extract_text_from_docx(contents)
-    elif ext_lower == ".txt":
-        text = contents.decode("utf-8", errors="ignore")
-    elif ext_lower in {".jpg", ".jpeg", ".png", ".webp"}:
-        text = _extract_text_via_windows_ocr(file_path)
+    text = _extract_document_text(contents, ext_lower, filename, file_path=file_path)
 
     doc_url = f"/uploads/{folder_key}/{unique_name}"
     from app.core.gdrive import gdrive_enabled, upload_bytes_to_gdrive
@@ -1247,6 +1302,78 @@ async def upload_and_extract_student_document(
         "extracted": extracted,
         "raw_text_found": bool(text.strip()),
     }
+
+
+@router.post("/{student_id}/extract-aadhaar", response_model=StudentResponse)
+def extract_aadhaar_from_student_documents(
+    student_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_active_admin),
+):
+    """Extract Aadhaar number (and empty identity fields) from a student's uploaded Aadhaar document."""
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    docs = json.loads(student.documents_json or "[]") if student.documents_json else []
+    aadhaar_docs = [
+        d for d in docs
+        if isinstance(d, dict) and re.search(r"aadhaar|aadhar", f"{d.get('doc_type', '')} {d.get('title', '')} {d.get('file_name', '')}", re.I)
+    ]
+    target_docs = aadhaar_docs or [d for d in docs if isinstance(d, dict)]
+    if not target_docs:
+        return _serialize_student(student)
+
+    from app.core.gdrive import gdrive_enabled, download_gdrive_file
+    for doc in target_docs:
+        url = str(doc.get("url") or "")
+        fname = str(doc.get("file_name") or doc.get("title") or "aadhaar.jpg")
+        _, ext = os.path.splitext(fname)
+        ext_lower = ext.lower() or ".jpg"
+        raw_bytes: Optional[bytes] = None
+
+        m_gd = re.search(r"/api/upload/gdrive/(?:public/)?([A-Za-z0-9_-]+)", url)
+        if m_gd and gdrive_enabled():
+            try:
+                raw_bytes, _, gname = download_gdrive_file(m_gd.group(1))
+                _, gext = os.path.splitext(gname)
+                if gext:
+                    ext_lower = gext.lower()
+                fname = gname or fname
+            except Exception:
+                raw_bytes = None
+        elif url.startswith("/uploads/"):
+            rel = url.split("?", 1)[0].removeprefix("/uploads/")
+            local_p = os.path.join(settings.UPLOAD_DIR, *rel.split("/"))
+            if os.path.isfile(local_p):
+                with open(local_p, "rb") as f:
+                    raw_bytes = f.read()
+
+        if not raw_bytes:
+            continue
+
+        text = _extract_document_text(raw_bytes, ext_lower, fname)
+        parsed = _parse_identity_fields(text)
+        changed = False
+        if parsed.get("aadhaar_no") and not (student.aadhaar_no or "").strip():
+            student.aadhaar_no = parsed["aadhaar_no"]
+            changed = True
+        if parsed.get("dob") and not (student.dob or "").strip():
+            student.dob = parsed["dob"]
+            changed = True
+        if parsed.get("father_name") and not (student.father_name or "").strip():
+            student.father_name = parsed["father_name"]
+            changed = True
+        if parsed.get("gender") and not (student.gender or "").strip():
+            student.gender = parsed["gender"]
+            changed = True
+        if changed:
+            db.commit()
+            db.refresh(student)
+        if (student.aadhaar_no or "").strip():
+            break
+
+    return _serialize_student(student)
 
 
 @router.post("/", response_model=StudentResponse)
@@ -1376,13 +1503,6 @@ def update_student(
     ).first()
     if dup_roll:
         raise HTTPException(status_code=400, detail=f"Duplicate Roll No '{new_roll}' already exists in {new_cls}.")
-
-    # Enforce document-verified identity lock: once a student has uploaded verification documents,
-    # full_name, father_name, mother_name, and dob cannot be modified.
-    existing_docs = json.loads(student.documents_json or "[]") if student.documents_json else []
-    if len(existing_docs) > 0:
-        for locked_field in ("full_name", "father_name", "mother_name", "dob"):
-            update_data.pop(locked_field, None)
 
     old_cls, old_name, old_adm = student.class_name, student.full_name, student.admission_no
     for k, v in update_data.items():

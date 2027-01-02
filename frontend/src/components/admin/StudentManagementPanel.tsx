@@ -366,18 +366,19 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         father_name: ext.father_name || prev.father_name,
         mother_name: ext.mother_name || prev.mother_name,
         dob: ext.dob || prev.dob,
+        gender: ext.gender || prev.gender,
       }));
       setLockedFields({
-        full_name: Boolean(ext.full_name),
-        father_name: Boolean(ext.father_name),
-        mother_name: Boolean(ext.mother_name),
-        dob: Boolean(ext.dob),
+        full_name: false,
+        father_name: false,
+        mother_name: false,
+        dob: false,
       });
       setAddStep('details');
-      if (ext.full_name || ext.father_name || ext.mother_name || ext.dob) {
-        onFeedback('success', 'Document uploaded! Extracted identity fields have been locked.');
+      if (ext.full_name || ext.father_name || ext.mother_name || ext.dob || ext.aadhaar_no) {
+        onFeedback('success', 'Document uploaded! Details extracted — you can review or edit any field.');
       } else {
-        onFeedback('success', 'Document attached! Fill any unread fields below; they will lock after saving.');
+        onFeedback('success', 'Document attached! Please enter or verify the student details below.');
       }
     } catch (err: any) {
       onFeedback('error', err.message || 'Document extraction failed.');
@@ -2064,7 +2065,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 <div className="p-6 space-y-5">
                   <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-school-navy space-y-1">
                     <div className="font-bold uppercase tracking-wider text-school-blue">Step 1 of 2 • Document Verification Required</div>
-                    <p>Upload the student's official document (Aadhaar Card, Birth Certificate, TC, or Marksheet) first. Name, Father's Name, Mother's Name, and DOB will be extracted and locked.</p>
+                    <p>Upload the student's official document (Aadhaar Card, Birth Certificate, TC, or Marksheet) first. Name, Father's Name, Mother's Name, and DOB will be extracted automatically (and stay editable).</p>
                   </div>
 
                   <div>

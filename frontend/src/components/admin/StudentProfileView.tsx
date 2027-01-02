@@ -23,6 +23,7 @@ import {
   StudentDocumentRecord,
   ClassFeeMasterItem,
   TransportVillageItem,
+  extractStudentAadhaarFromDoc,
   getFeeUptoLabel,
   fetchFeeMaster,
   fetchStudents,
@@ -145,11 +146,33 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   }, [student]);
 
   const [documents, setDocuments] = useState<StudentDocumentRecord[]>(student.documents || []);
-  const isIdentityLocked = documents.length > 0;
-  const [sibClass, setSibClass] = useState(student.class_name || 'Class X');
+  const isIdentityLocked = false;
+  const [sibClass, setSibClass] = useState(student.class_name || '10th');
   const [sibClassStudents, setSibClassStudents] = useState<StudentRecord[]>([]);
   const [selectedSibId, setSelectedSibId] = useState<string>('');
   const [linkingSib, setLinkingSib] = useState(false);
+
+  useEffect(() => {
+    const hasAadhaarDoc = (student.documents || []).some((d) =>
+      /aadhaar|aadhar/i.test(`${d.doc_type} ${d.title} ${d.file_name}`)
+    );
+    if (!student.aadhaar_no && hasAadhaarDoc) {
+      extractStudentAadhaarFromDoc(student.id)
+        .then((updated) => {
+          if (updated.aadhaar_no) {
+            setForm((prev) => ({
+              ...prev,
+              aadhaar_no: updated.aadhaar_no || prev.aadhaar_no,
+              dob: prev.dob || updated.dob || '',
+              father_name: prev.father_name || updated.father_name || '',
+              gender: prev.gender || updated.gender || 'Male',
+            }));
+            onUpdated(updated);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [student.id]);
 
   useEffect(() => {
     fetchStudents({ class_name: sibClass })
@@ -201,7 +224,24 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
       setDocuments(updatedDocs);
       setDocTitle('');
       // Save immediately to student record so document isn't lost
-      const saved = await updateStudent(student.id, { documents: updatedDocs });
+      let saved = await updateStudent(student.id, { documents: updatedDocs });
+      if (!form.aadhaar_no.trim() && /aadhaar|aadhar/i.test(`${docType} ${docTitle} ${file.name}`)) {
+        try {
+          const extractedStudent = await extractStudentAadhaarFromDoc(student.id);
+          if (extractedStudent.aadhaar_no) {
+            saved = extractedStudent;
+            setForm((prev) => ({
+              ...prev,
+              aadhaar_no: extractedStudent.aadhaar_no || prev.aadhaar_no,
+              dob: prev.dob || extractedStudent.dob || '',
+              father_name: prev.father_name || extractedStudent.father_name || '',
+              gender: prev.gender || extractedStudent.gender || 'Male',
+            }));
+          }
+        } catch {
+          // ignore extraction error, document is already saved
+        }
+      }
       onUpdated(saved);
       onFeedback('success', `${newDoc.title} uploaded and saved to student profile!`);
     } catch (err: any) {

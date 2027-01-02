@@ -934,6 +934,8 @@ export async function extractStudentDocument(file: File): Promise<{
     father_name: string;
     mother_name: string;
     dob: string;
+    aadhaar_no?: string;
+    gender?: string;
   };
   raw_text_found: boolean;
 }> {
@@ -947,6 +949,18 @@ export async function extractStudentDocument(file: File): Promise<{
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || 'Failed to extract document');
+  }
+  return await res.json();
+}
+
+export async function extractStudentAadhaarFromDoc(studentId: number): Promise<StudentRecord> {
+  const res = await fetch(`${API_BASE}/students/${studentId}/extract-aadhaar`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to extract Aadhaar details from document');
   }
   return await res.json();
 }
