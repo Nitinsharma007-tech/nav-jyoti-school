@@ -596,17 +596,27 @@ export function getFeeUptoLabel(
   return selfHasNewSession || sibHasNewSession ? 'Up to Mar 28' : 'Up to Mar 27';
 }
 
-export async function fetchStudents(params?: { class_name?: string; section?: string; search?: string }): Promise<StudentRecord[]> {
+export async function fetchStudents(params?: { class_name?: string; section?: string; stream?: string; search?: string }): Promise<StudentRecord[]> {
   const sp = new URLSearchParams();
   if (params?.class_name && params.class_name !== 'All') sp.append('class_name', params.class_name);
   if (params?.section && params.section !== 'All') sp.append('section', params.section);
+  if (params?.stream && params.stream !== 'All') sp.append('stream', params.stream);
   if (params?.search) sp.append('search', params.search);
   const res = await fetch(`${API_BASE}/students/?${sp.toString()}`, { headers: getAuthHeaders() });
   if (!res.ok) throw new Error('Failed to load students');
   return await res.json();
 }
 
-export async function fetchStudentClasses(): Promise<{ total: number; classes: { class_name: string; count: number }[] }> {
+export interface ClassPillItem {
+  key: string;
+  label: string;
+  class_name: string;
+  section: string;
+  stream: string;
+  count: number;
+}
+
+export async function fetchStudentClasses(): Promise<{ total: number; classes: { class_name: string; count: number }[]; pills?: ClassPillItem[] }> {
   const res = await fetch(`${API_BASE}/students/classes`, { headers: getAuthHeaders() });
   if (!res.ok) throw new Error('Failed to load classes');
   return await res.json();

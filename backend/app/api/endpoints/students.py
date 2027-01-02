@@ -379,6 +379,7 @@ def _map_row_dict(headers: List[str], values: List[str]) -> Dict[str, str]:
 def list_students(
     class_name: Optional[str] = None,
     section: Optional[str] = None,
+    stream: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_active_admin),
@@ -387,7 +388,9 @@ def list_students(
     if class_name and class_name != "All":
         query = query.filter(Student.class_name == class_name)
     if section and section != "All":
-        query = query.filter(Student.section == section)
+        query = query.filter(Student.section == ("" if section == "__NONE__" else section))
+    if stream and stream != "All":
+        query = query.filter(Student.stream == ("" if stream == "__NONE__" else stream))
     if search:
         term = f"%{search.strip()}%"
         query = query.filter(
@@ -455,9 +458,35 @@ def get_class_summary(
     )
     rows.sort(key=lambda r: _class_sort_key(r[0]))
     total = sum(count for _, count in rows)
+
+    pill_rows = (
+        db.query(Student.class_name, Student.section, Student.stream, func.count(Student.id))
+        .group_by(Student.class_name, Student.section, Student.stream)
+        .all()
+    )
+    pill_rows.sort(key=lambda r: (_class_sort_key(r[0]), (r[2] or "").lower(), (r[1] or "").lower()))
+    pills = []
+    for cls, sec, stm, count in pill_rows:
+        sec_clean = (sec or "").strip()
+        stm_clean = (stm or "").strip()
+        label = cls
+        if stm_clean:
+            label = f"{label} • {stm_clean}"
+        if sec_clean:
+            label = f"{label} ({sec_clean})"
+        pills.append({
+            "key": f"{cls}||{sec_clean}||{stm_clean}",
+            "label": label,
+            "class_name": cls,
+            "section": sec_clean,
+            "stream": stm_clean,
+            "count": count,
+        })
+
     return {
         "total": total,
         "classes": [{"class_name": cls, "count": count} for cls, count in rows],
+        "pills": pills,
     }
 
 

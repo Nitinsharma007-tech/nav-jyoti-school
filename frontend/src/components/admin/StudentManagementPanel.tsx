@@ -25,6 +25,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   StudentRecord,
+  ClassPillItem,
   API_BASE,
   getFeeUptoLabel,
   StudentDocumentRecord,
@@ -78,7 +79,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
 
   // Directory state
   const [students, setStudents] = useState<StudentRecord[]>([]);
-  const [classStats, setClassStats] = useState<{ total: number; classes: { class_name: string; count: number }[] }>({ total: 0, classes: [] });
+  const [classStats, setClassStats] = useState<{ total: number; classes: { class_name: string; count: number }[]; pills?: ClassPillItem[] }>({ total: 0, classes: [] });
   const [selectedClass, setSelectedClass] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<StudentSortOption>('roll_asc');
@@ -175,8 +176,21 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const loadDirectory = useCallback(async () => {
     setLoading(true);
     try {
+      let queryParams: { class_name?: string; section?: string; stream?: string; search?: string } = {
+        class_name: selectedClass,
+        search: searchQuery,
+      };
+      if (selectedClass !== 'All' && selectedClass.includes('||')) {
+        const [cls, sec, stm] = selectedClass.split('||');
+        queryParams = {
+          class_name: cls,
+          section: sec || '__NONE__',
+          stream: stm || '__NONE__',
+          search: searchQuery,
+        };
+      }
       const [list, cls] = await Promise.all([
-        fetchStudents({ class_name: selectedClass, search: searchQuery }),
+        fetchStudents(queryParams),
         fetchStudentClasses(),
       ]);
       setStudents(list);
@@ -1865,17 +1879,20 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           >
             All ({classStats.total})
           </button>
-          {classStats.classes.map((c) => (
+          {(classStats.pills && classStats.pills.length > 0
+            ? classStats.pills
+            : classStats.classes.map((c) => ({ key: c.class_name, label: c.class_name, count: c.count }))
+          ).map((p) => (
             <button
-              key={c.class_name}
-              onClick={() => setSelectedClass(c.class_name)}
+              key={p.key}
+              onClick={() => setSelectedClass(p.key)}
               className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                selectedClass === c.class_name
+                selectedClass === p.key
                   ? 'bg-school-navy text-white shadow-sm'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              {c.class_name} ({c.count})
+              {p.label} ({p.count})
             </button>
           ))}
         </div>
