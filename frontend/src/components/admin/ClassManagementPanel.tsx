@@ -42,9 +42,10 @@ function getNextClass(current: string): string {
 }
 
 export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFeedback }) => {
-  const [selectedClass, setSelectedClass] = useState<string>('Class X');
-  const [targetClass, setTargetClass] = useState<string>('Class XI');
+  const [selectedClass, setSelectedClass] = useState<string>('All');
+  const [targetClass, setTargetClass] = useState<string>('Nursery');
   const [carryForwardDebt, setCarryForwardDebt] = useState<boolean>(true);
+  const [totalStudents, setTotalStudents] = useState<number>(0);
   const [classStats, setClassStats] = useState<{ class_name: string; count: number }[]>([]);
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [sortBy, setSortBy] = useState<StudentSortOption>('roll_asc');
@@ -60,6 +61,7 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
         fetchStudents({ class_name: selectedClass }),
       ]);
       setClassStats(clsRes.classes);
+      setTotalStudents(clsRes.total ?? clsRes.classes.reduce((acc, c) => acc + c.count, 0));
       setStudents(list);
       setSelectedIds([]);
     } catch (err: any) {
@@ -197,6 +199,16 @@ export const ClassManagementPanel: React.FC<ClassManagementPanelProps> = ({ onFe
 
         {/* Class Pills */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSelectedClass('All')}
+            className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              selectedClass === 'All'
+                ? 'bg-school-navy text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            All Students ({totalStudents || students.length})
+          </button>
           {availableClasses.map((cls) => {
             const count = classStats.find((c) => c.class_name === cls)?.count || 0;
             return (
