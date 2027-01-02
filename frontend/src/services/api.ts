@@ -572,6 +572,8 @@ export interface FeePaymentRecord {
   payment_mode: string;
   fee_period: string;
   fee_upto?: string;
+  collection_concession?: number;
+  collection_concession_note?: string;
   payment_date: string;
   remarks: string;
   collected_by: string;

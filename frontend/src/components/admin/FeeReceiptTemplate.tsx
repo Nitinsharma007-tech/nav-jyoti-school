@@ -144,80 +144,35 @@ function buildStandaloneReceiptHtml(
   const logoUrl = `${window.location.origin}/logo.png`;
   const siblings = student.siblings || [];
   const hasSiblings = siblings.length > 0;
-  const breakdownRows = getFeeBreakdownRows(student);
-  const totalPayable = hasSiblings
-    ? Number(student.family_total_fee ?? student.annual_fee ?? 0)
-    : Number(student.annual_fee ?? 0);
-  const totalPaid = hasSiblings
-    ? Number(student.family_total_paid ?? student.total_paid ?? amount)
-    : Number(student.total_paid ?? amount);
-  const previousPaid = Math.max(0, totalPaid - amount);
   const netBalance = hasSiblings
     ? Number(student.family_balance_due ?? student.balance_due ?? 0)
     : Number(student.balance_due ?? 0);
+  const collectionConcession = Number(receipt.collection_concession || 0);
+  const pendingBeforePayment =
+    student.annual_fee !== undefined ? netBalance + amount + collectionConcession : 0;
   const feeUptoLabel = (receipt.fee_upto || '').trim() || getFeeUptoLabel(student);
   const uptoSuffix = feeUptoLabel ? ` (${feeUptoLabel})` : '';
-  const hasBreakdown = student.annual_fee !== undefined && breakdownRows.length > 0;
+  const selfClassLabel = `${student.class_name || '—'}${student.section ? ` (${student.section})` : ''}`;
+  const combinedClassLabel = hasSiblings
+    ? [selfClassLabel, ...siblings.map((sb) => `${sb.class_name}${sb.section ? ` (${sb.section})` : ''}`)].join(', ')
+    : selfClassLabel;
+  const siblingNamesLabel = siblings.map((sb) => sb.full_name).join(', ');
 
-  let srCounter = 1;
-  const breakdownHtml = hasBreakdown
-    ? breakdownRows
-        .map((row) => {
-          const sr = String(srCounter++).padStart(2, '0');
-          return `<tr>
-            <td style="padding:8px 14px;font-size:12px;color:#64748b;border-bottom:1px solid #f1f5f9;">${sr}</td>
-            <td style="padding:8px 14px;font-size:12.5px;color:${row.isDiscount ? '#047857' : '#1e293b'};border-bottom:1px solid #f1f5f9;">${escHtml(row.label)}</td>
-            <td style="padding:8px 14px;font-size:12.5px;text-align:right;font-weight:600;color:${row.isDiscount ? '#047857' : '#0f2537'};border-bottom:1px solid #f1f5f9;">${row.isDiscount ? '-' : ''}&#8377;${row.amount.toLocaleString('en-IN')}</td>
-          </tr>`;
-        })
-        .join('')
-    : '';
-
-  const siblingsRowsHtml = hasSiblings
-    ? siblings
-        .map((sb) => {
-          const sr = String(srCounter++).padStart(2, '0');
-          const sbGrossFee = Number(sb.annual_fee || 0) + Number(sb.concession || 0);
-          const parts: string[] = [];
-          if (Number(sb.tuition_fee || 0) > 0) parts.push(`Tuition &#8377;${Number(sb.tuition_fee).toLocaleString('en-IN')}`);
-          if (Number(sb.transport_fee || 0) > 0) parts.push(`Transport &#8377;${Number(sb.transport_fee).toLocaleString('en-IN')}`);
-          const otherTxt = formatOtherFees(sb);
-          if (otherTxt !== '₹0') parts.push(`Other ${otherTxt}`);
-          return `<tr>
-            <td style="padding:8px 14px;font-size:12px;color:#64748b;border-bottom:1px solid #f1f5f9;">${sr}</td>
-            <td style="padding:8px 14px;font-size:12.5px;color:#1e293b;border-bottom:1px solid #f1f5f9;">
-              <strong>Sibling: ${escHtml(sb.full_name)}</strong> (${escHtml(sb.class_name)} ${escHtml(sb.section)} &bull; Roll ${escHtml(sb.roll_no)})
-              ${parts.length > 0 ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${parts.join(' &bull; ')}</div>` : ''}
-            </td>
-            <td style="padding:8px 14px;font-size:12.5px;text-align:right;font-weight:600;color:#0f2537;border-bottom:1px solid #f1f5f9;">&#8377;${sbGrossFee.toLocaleString('en-IN')}</td>
-          </tr>`;
-        })
-        .join('')
-    : '';
-
-  const familyConcession = getFamilyConcessionSummary(student);
-  const concessionRowHtml =
-    student.annual_fee !== undefined && familyConcession.amount > 0
-      ? `<tr>
-          <td style="padding:8px 14px;font-size:12px;color:#64748b;border-bottom:1px solid #f1f5f9;">${String(srCounter++).padStart(2, '0')}</td>
-          <td style="padding:8px 14px;font-size:12.5px;color:#047857;font-weight:500;border-bottom:1px solid #f1f5f9;">${escHtml(familyConcession.label)}</td>
-          <td style="padding:8px 14px;font-size:12.5px;text-align:right;font-weight:600;color:#047857;border-bottom:1px solid #f1f5f9;">-&#8377;${familyConcession.amount.toLocaleString('en-IN')}</td>
-        </tr>`
-      : '';
-
-  const totalPayableHtml =
+  const pendingRowHtml =
     student.annual_fee !== undefined
-      ? `<tr style="background:#f1f5f9;">
-          <td colspan="2" style="padding:10px 14px;font-weight:800;font-size:13px;color:#0f2537;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">${hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}${escHtml(uptoSuffix)}</td>
-          <td style="padding:10px 14px;text-align:right;font-weight:800;font-size:13.5px;color:#0f2537;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">&#8377;${totalPayable.toLocaleString('en-IN')}</td>
+      ? `<tr style="background:#f8fafc;">
+          <td style="padding:10px 14px;font-size:12px;color:#64748b;font-weight:700;border-bottom:1px solid #e2e8f0;">01</td>
+          <td style="padding:10px 14px;font-weight:800;font-size:13px;color:#0f2537;border-bottom:1px solid #e2e8f0;">${hasSiblings ? 'Pending Fees (Family Balance)' : 'Pending Fees'}${escHtml(uptoSuffix)}</td>
+          <td style="padding:10px 14px;text-align:right;font-weight:800;font-size:13.5px;color:#0f2537;border-bottom:1px solid #e2e8f0;">&#8377;${pendingBeforePayment.toLocaleString('en-IN')}</td>
         </tr>`
       : '';
 
-  const previousPaidHtml =
-    student.annual_fee !== undefined && previousPaid > 0
+  const collectionConcessionHtml =
+    collectionConcession > 0
       ? `<tr>
-          <td colspan="2" style="padding:8px 14px;font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">Previously Paid (Before This Receipt)</td>
-          <td style="padding:8px 14px;text-align:right;font-weight:600;font-size:12.5px;color:#065f46;border-bottom:1px solid #f1f5f9;">-&#8377;${previousPaid.toLocaleString('en-IN')}</td>
+          <td style="padding:9px 14px;font-size:12px;color:#047857;font-weight:700;border-bottom:1px solid #e2e8f0;">Conc.</td>
+          <td style="padding:9px 14px;font-size:12.5px;color:#047857;font-weight:600;border-bottom:1px solid #e2e8f0;">Less: Concession${receipt.collection_concession_note ? ` (${escHtml(receipt.collection_concession_note)})` : ''}</td>
+          <td style="padding:9px 14px;text-align:right;font-weight:700;font-size:13px;color:#047857;border-bottom:1px solid #e2e8f0;">-&#8377;${collectionConcession.toLocaleString('en-IN')}</td>
         </tr>`
       : '';
 
@@ -404,7 +359,8 @@ function buildStandaloneReceiptHtml(
     <div class="meta-grid">
       <div class="meta-row"><span class="meta-label">Student Name</span><span class="meta-val">${escHtml(student.full_name || '—')}</span></div>
       <div class="meta-row"><span class="meta-label">Receipt Date</span><span class="meta-val">${escHtml(receipt.payment_date)}</span></div>
-      <div class="meta-row"><span class="meta-label">Class &amp; Section</span><span class="meta-val">${escHtml(student.class_name || '—')} (${escHtml(student.section || 'A')})</span></div>
+      ${hasSiblings ? `<div class="meta-row" style="grid-column:span 2;"><span class="meta-label">Siblings</span><span class="meta-val">${escHtml(siblingNamesLabel)}</span></div>` : ''}
+      <div class="meta-row"><span class="meta-label">Class &amp; Section</span><span class="meta-val">${escHtml(combinedClassLabel)}</span></div>
       <div class="meta-row"><span class="meta-label">Roll Number</span><span class="meta-val">${escHtml(student.roll_no || '—')}</span></div>
       <div class="meta-row"><span class="meta-label">Admission No</span><span class="meta-val">${escHtml(student.admission_no || '—')}</span></div>
       <div class="meta-row"><span class="meta-label">Father's Name</span><span class="meta-val">${escHtml(student.father_name || '—')}</span></div>
@@ -420,11 +376,7 @@ function buildStandaloneReceiptHtml(
           </tr>
         </thead>
         <tbody>
-          ${breakdownHtml}
-          ${siblingsRowsHtml}
-          ${concessionRowHtml}
-          ${totalPayableHtml}
-          ${previousPaidHtml}
+          ${pendingRowHtml}
           <tr style="background:#ecfdf5;">
             <td style="padding:11px 14px;font-size:12px;font-weight:700;color:#065f46;">Paid</td>
             <td style="padding:11px 14px;font-size:13px;color:#065f46;">
@@ -433,6 +385,7 @@ function buildStandaloneReceiptHtml(
             </td>
             <td style="padding:11px 14px;text-align:right;font-weight:800;font-size:15px;color:#065f46;">${student.annual_fee !== undefined ? '-' : ''}&#8377;${amount.toLocaleString('en-IN')}</td>
           </tr>
+          ${collectionConcessionHtml}
           ${balanceHtml}
         </tbody>
       </table>
@@ -469,21 +422,19 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
   const amountWords = numberToIndianWords(amount);
   const siblings = student.siblings || [];
   const hasSiblings = siblings.length > 0;
-  const breakdownRows = getFeeBreakdownRows(student);
-  const familyConcession = getFamilyConcessionSummary(student);
-  const hasBreakdown = student.annual_fee !== undefined && breakdownRows.length > 0;
-  const totalPayable = hasSiblings
-    ? Number(student.family_total_fee ?? student.annual_fee ?? 0)
-    : Number(student.annual_fee ?? 0);
-  const totalPaid = hasSiblings
-    ? Number(student.family_total_paid ?? student.total_paid ?? amount)
-    : Number(student.total_paid ?? amount);
-  const previousPaid = Math.max(0, totalPaid - amount);
   const netBalance = hasSiblings
     ? Number(student.family_balance_due ?? student.balance_due ?? 0)
     : Number(student.balance_due ?? 0);
+  const collectionConcession = Number(receipt.collection_concession || 0);
+  const pendingBeforePayment =
+    student.annual_fee !== undefined ? netBalance + amount + collectionConcession : 0;
   const feeUptoLabel = (receipt.fee_upto || '').trim() || getFeeUptoLabel(student);
   const uptoSuffix = feeUptoLabel ? ` (${feeUptoLabel})` : '';
+  const selfClassLabel = `${student.class_name || '—'}${student.section ? ` (${student.section})` : ''}`;
+  const combinedClassLabel = hasSiblings
+    ? [selfClassLabel, ...siblings.map((sb) => `${sb.class_name}${sb.section ? ` (${sb.section})` : ''}`)].join(', ')
+    : selfClassLabel;
+  const siblingNamesLabel = siblings.map((sb) => sb.full_name).join(', ');
 
   const handlePrintTemplate = () => {
     const html = buildStandaloneReceiptHtml(receipt, student, settings);
@@ -560,9 +511,15 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
               <span className="text-slate-500">Receipt Date</span>
               <strong className="text-school-navy">{receipt.payment_date}</strong>
             </div>
+            {hasSiblings && (
+              <div className="sm:col-span-2 flex justify-between border-b border-dashed border-slate-200 pb-1">
+                <span className="text-slate-500">Siblings</span>
+                <strong className="text-school-navy text-right">{siblingNamesLabel}</strong>
+              </div>
+            )}
             <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
-              <span className="text-slate-500">Class & Section</span>
-              <strong className="text-school-navy">{student.class_name} ({student.section})</strong>
+              <span className="text-slate-500">Class &amp; Section</span>
+              <strong className="text-school-navy text-right">{combinedClassLabel}</strong>
             </div>
             <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
               <span className="text-slate-500">Roll No</span>
@@ -586,79 +543,13 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
               <div className="col-span-3 text-right">Amount</div>
             </div>
 
-            {hasBreakdown &&
-              breakdownRows.map((row, idx) => (
-                <div
-                  key={row.label}
-                  className="grid grid-cols-12 px-4 py-2 text-xs border-b border-slate-100 items-center bg-white"
-                >
-                  <div className="col-span-2 text-slate-400 font-semibold">
-                    {String(idx + 1).padStart(2, '0')}
-                  </div>
-                  <div className={`col-span-7 ${row.isDiscount ? 'text-emerald-700 font-medium' : 'text-slate-700'}`}>
-                    {row.label}
-                  </div>
-                  <div className={`col-span-3 text-right font-semibold ${row.isDiscount ? 'text-emerald-700' : 'text-school-navy'}`}>
-                    {row.isDiscount ? '-' : ''}₹{row.amount.toLocaleString('en-IN')}
-                  </div>
-                </div>
-              ))}
-
-            {hasSiblings &&
-              siblings.map((sb, idx) => {
-                const sr = String((hasBreakdown ? breakdownRows.length : 0) + idx + 1).padStart(2, '0');
-                const sbGrossFee = Number(sb.annual_fee || 0) + Number(sb.concession || 0);
-                const parts: string[] = [];
-                if (Number(sb.tuition_fee || 0) > 0) parts.push(`Tuition ₹${Number(sb.tuition_fee).toLocaleString('en-IN')}`);
-                if (Number(sb.transport_fee || 0) > 0) parts.push(`Transport ₹${Number(sb.transport_fee).toLocaleString('en-IN')}`);
-                const otherTxt = formatOtherFees(sb);
-                if (otherTxt !== '₹0') parts.push(`Other ${otherTxt}`);
-                return (
-                  <div
-                    key={sb.id}
-                    className="grid grid-cols-12 px-4 py-2 text-xs border-b border-slate-100 items-center bg-white"
-                  >
-                    <div className="col-span-2 text-slate-400 font-semibold">{sr}</div>
-                    <div className="col-span-7">
-                      <div className="font-semibold text-school-navy">
-                        Sibling: {sb.full_name} ({sb.class_name} {sb.section} • {sb.roll_no})
-                      </div>
-                      {parts.length > 0 && <div className="text-[10px] text-slate-500">{parts.join(' • ')}</div>}
-                    </div>
-                    <div className="col-span-3 text-right font-semibold text-school-navy">
-                      ₹{sbGrossFee.toLocaleString('en-IN')}
-                    </div>
-                  </div>
-                );
-              })}
-
-            {student.annual_fee !== undefined && familyConcession.amount > 0 && (
-              <div className="grid grid-cols-12 px-4 py-2 text-xs border-b border-slate-100 items-center bg-white">
-                <div className="col-span-2 text-slate-400 font-semibold">
-                  {String((hasBreakdown ? breakdownRows.length : 0) + siblings.length + 1).padStart(2, '0')}
-                </div>
-                <div className="col-span-7 text-emerald-700 font-medium">{familyConcession.label}</div>
-                <div className="col-span-3 text-right font-semibold text-emerald-700">
-                  -₹{familyConcession.amount.toLocaleString('en-IN')}
-                </div>
-              </div>
-            )}
-
             {student.annual_fee !== undefined && (
-              <div className="grid grid-cols-12 px-4 py-2.5 bg-slate-100 text-school-navy font-bold text-xs border-b border-slate-200">
-                <div className="col-span-9">
-                  {hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}{uptoSuffix}
+              <div className="grid grid-cols-12 px-4 py-2.5 bg-slate-50 text-school-navy font-bold text-xs border-b border-slate-200">
+                <div className="col-span-2 text-slate-400">01</div>
+                <div className="col-span-7">
+                  {hasSiblings ? 'Pending Fees (Family Balance)' : 'Pending Fees'}{uptoSuffix}
                 </div>
-                <div className="col-span-3 text-right">₹{totalPayable.toLocaleString('en-IN')}</div>
-              </div>
-            )}
-
-            {student.annual_fee !== undefined && previousPaid > 0 && (
-              <div className="grid grid-cols-12 px-4 py-2 bg-white text-slate-600 text-xs border-b border-slate-100">
-                <div className="col-span-9">Previously Paid (Before This Receipt)</div>
-                <div className="col-span-3 text-right font-semibold text-emerald-700">
-                  -₹{previousPaid.toLocaleString('en-IN')}
-                </div>
+                <div className="col-span-3 text-right">₹{pendingBeforePayment.toLocaleString('en-IN')}</div>
               </div>
             )}
 
@@ -672,6 +563,16 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
                 {student.annual_fee !== undefined ? '-' : ''}₹{amount.toLocaleString('en-IN')}
               </div>
             </div>
+
+            {collectionConcession > 0 && (
+              <div className="grid grid-cols-12 px-4 py-2 bg-white text-emerald-700 text-xs border-t border-slate-100 font-semibold">
+                <div className="col-span-2 uppercase">Conc.</div>
+                <div className="col-span-7">
+                  Less: Concession{receipt.collection_concession_note ? ` (${receipt.collection_concession_note})` : ''}
+                </div>
+                <div className="col-span-3 text-right">-₹{collectionConcession.toLocaleString('en-IN')}</div>
+              </div>
+            )}
 
             {student.balance_due !== undefined && (
               <div className="grid grid-cols-12 px-4 py-2.5 bg-amber-50/70 text-amber-800 text-xs border-t border-amber-200/80 font-bold">
