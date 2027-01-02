@@ -423,9 +423,59 @@ _ROMAN_TO_INT = {
 }
 
 
+def parse_class_section_stream(
+    raw_class: str, raw_section: str = "", raw_stream: str = ""
+) -> tuple[str, str, str]:
+    """Normalize raw class like 'Nursery A', 'LKG', '6th B', '11th Arts' into (class_name, section, stream)."""
+    cls = re.sub(r"\s+", " ", (raw_class or "").strip())
+    sec = (raw_section or "").strip()
+    stm = (raw_stream or "").strip()
+    if not cls:
+        return "", sec, stm
+
+    low = cls.lower().replace(".", "")
+    m_pre = re.match(r"^(nursery|lkg|ukg)(?:\s+([a-z]))?$", low)
+    if m_pre:
+        base_map = {"nursery": "Nursery", "lkg": "L.K.G", "ukg": "U.K.G"}
+        base = base_map[m_pre.group(1)]
+        if m_pre.group(2) and not sec:
+            sec = m_pre.group(2).upper()
+        return base, sec, stm
+
+    m_grade = re.match(r"^(?:class\s+)?(\d+)(?:st|nd|rd|th)?(?:\s+(.+))?$", cls, re.I)
+    if not m_grade:
+        m_rom = re.match(r"^(?:class\s+)?(xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)(?:\s+(.+))?$", cls, re.I)
+        if m_rom:
+            num = _ROMAN_TO_INT[m_rom.group(1).lower()]
+            rest = (m_rom.group(2) or "").strip()
+        else:
+            return cls, sec, stm
+    else:
+        num = int(m_grade.group(1))
+        rest = (m_grade.group(2) or "").strip()
+
+    suffix = "th" if 11 <= (num % 100) <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(num % 10, "th")
+    base = f"{num}{suffix}"
+
+    if rest:
+        if re.fullmatch(r"[A-Za-z]", rest):
+            if not sec:
+                sec = rest.upper()
+        else:
+            m_st_sec = re.match(r"^(.+?)\s+([A-Za-z])$", rest)
+            if m_st_sec:
+                if not stm:
+                    stm = m_st_sec.group(1).strip()
+                if not sec:
+                    sec = m_st_sec.group(2).upper()
+            elif not stm:
+                stm = rest
+    return base, sec, stm
+
+
 def _class_sort_key(cls_name: str):
-    """Sort school classes in academic sequence: Nursery -> LKG -> UKG -> 1st/I -> ... -> 12th/XII -> Alumni."""
-    s = (cls_name or "").strip().lower()
+    """Sort school classes in academic sequence: Nursery -> L.K.G -> U.K.G -> 1st -> ... -> 12th -> Alumni."""
+    s = (cls_name or "").strip().lower().replace(".", "")
     if s.startswith("nursery"):
         rank = 0
     elif s.startswith("lkg"):
@@ -1455,7 +1505,13 @@ async def import_students_file(
     for row_num, values in enumerate(rows[1:], start=2):
         data = _map_row_dict(headers, values)
         full_name = data.get("full_name", "").strip()
-        class_name = data.get("class_name", "").strip()
+        raw_class = data.get("class_name", "").strip()
+        raw_sec = data.get("section", "").strip()
+        if raw_sec.upper() == "A" and re.search(r"\s+[A-Za-z]+$", raw_class):
+            raw_sec = ""
+        class_name, parsed_sec, parsed_stream = parse_class_section_stream(
+            raw_class, raw_sec, data.get("stream", "").strip()
+        )
 
         if not full_name or not class_name:
             skipped += 1
@@ -1502,8 +1558,8 @@ async def import_students_file(
             roll_no=roll_no,
             full_name=full_name,
             class_name=class_name,
-            section=data.get("section") or "A",
-            stream=data.get("stream", ""),
+            section=parsed_sec,
+            stream=parsed_stream,
             father_name=data.get("father_name", ""),
             mother_name=data.get("mother_name", ""),
             phone=data.get("phone", ""),
