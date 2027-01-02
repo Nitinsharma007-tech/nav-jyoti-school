@@ -33,6 +33,7 @@ import {
   linkStudentSibling,
   unlinkStudentSibling,
 } from '../../services/api';
+import { SiblingConfirmDialog } from './SiblingConfirmDialog';
 
 interface StudentProfileViewProps {
   student: StudentRecord;
@@ -151,6 +152,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   const [sibClassStudents, setSibClassStudents] = useState<StudentRecord[]>([]);
   const [selectedSibId, setSelectedSibId] = useState<string>('');
   const [linkingSib, setLinkingSib] = useState(false);
+  const [confirmSibCandidate, setConfirmSibCandidate] = useState<StudentRecord | null>(null);
 
   useEffect(() => {
     const hasAadhaarDoc = (student.documents || []).some((d) =>
@@ -305,17 +307,30 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     }));
   };
 
-  const handleLinkSibling = async () => {
+  const handleLinkSibling = () => {
     const target = sibClassStudents.find((s) => String(s.id) === selectedSibId);
     if (!target) {
       onFeedback('error', 'Select a student from the list to link.');
       return;
     }
+    setConfirmSibCandidate(target);
+  };
+
+  const confirmAndLinkSibling = async () => {
+    if (!confirmSibCandidate) return;
+    const target = confirmSibCandidate;
     setLinkingSib(true);
     try {
       const updated = await linkStudentSibling(student.id, { admission_no: target.admission_no });
+      setForm((prev) => ({
+        ...prev,
+        phone: updated.phone || prev.phone,
+        father_phone: updated.father_phone || prev.father_phone,
+        mother_phone: updated.mother_phone || prev.mother_phone,
+      }));
       onUpdated(updated);
-      onFeedback('success', `${target.full_name} linked to family fee account!`);
+      setConfirmSibCandidate(null);
+      onFeedback('success', `${target.full_name} linked & contact numbers synced!`);
     } catch (err: any) {
       onFeedback('error', err.message || 'Sibling not found.');
     } finally {
@@ -1039,6 +1054,13 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </div>
         </div>
       </form>
+
+      <SiblingConfirmDialog
+        candidate={confirmSibCandidate}
+        linking={linkingSib}
+        onCancel={() => setConfirmSibCandidate(null)}
+        onConfirm={confirmAndLinkSibling}
+      />
     </motion.div>
   );
 };

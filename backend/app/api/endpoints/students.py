@@ -1535,6 +1535,19 @@ def update_student(
         )
     else:
         _auto_calculate_student_fee(db, student, preserve_overrides=True)
+
+    # Sync updated contact numbers across linked siblings
+    if student.family_group_id and any(f in update_data for f in ("phone", "father_phone", "mother_phone")):
+        sib_updates: Dict[str, Any] = {}
+        for f in ("phone", "father_phone", "mother_phone"):
+            if f in update_data and (getattr(student, f) or "").strip():
+                sib_updates[f] = getattr(student, f)
+        if sib_updates:
+            db.query(Student).filter(
+                Student.family_group_id == student.family_group_id,
+                Student.id != student.id,
+            ).update(sib_updates)
+
     db.commit()
     db.refresh(student)
     background_tasks.add_task(sync_fee_sheet)
@@ -1812,6 +1825,23 @@ def link_sibling(
     sibling.family_group_id = group_id
     if old_sib_group and old_sib_group != group_id:
         db.query(Student).filter(Student.family_group_id == old_sib_group).update({"family_group_id": group_id})
+
+    # Sync contact numbers across linked siblings
+    members = db.query(Student).filter(Student.family_group_id == group_id).all()
+    if student not in members:
+        members.append(student)
+    if sibling not in members:
+        members.append(sibling)
+    for field in ("phone", "father_phone", "mother_phone"):
+        best_val = (getattr(student, field) or "").strip() or (getattr(sibling, field) or "").strip()
+        if not best_val:
+            for m in members:
+                if (getattr(m, field) or "").strip():
+                    best_val = (getattr(m, field) or "").strip()
+                    break
+        if best_val:
+            for m in members:
+                setattr(m, field, best_val)
 
     db.commit()
     db.refresh(student)

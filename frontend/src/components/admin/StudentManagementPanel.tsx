@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Users,
   ArrowLeft,
@@ -56,6 +56,7 @@ import {
 import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 import { FeeReceiptTemplate } from './FeeReceiptTemplate';
 import { StudentProfileView } from './StudentProfileView';
+import { SiblingConfirmDialog } from './SiblingConfirmDialog';
 
 interface StudentManagementPanelProps {
   mode: 'directory' | 'add' | 'import' | 'fees' | 'profiles';
@@ -156,6 +157,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const [feeSibStudents, setFeeSibStudents] = useState<StudentRecord[]>([]);
   const [selectedFeeSibId, setSelectedFeeSibId] = useState<string>('');
   const [linkingFeeSib, setLinkingFeeSib] = useState(false);
+  const [confirmFeeSibCandidate, setConfirmFeeSibCandidate] = useState<StudentRecord | null>(null);
   const [syncingSheet, setSyncingSheet] = useState(false);
   const [syncingStorage, setSyncingStorage] = useState(false);
   const [sheetUrl, setSheetUrl] = useState<string>('');
@@ -177,9 +179,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const loadDirectory = useCallback(async () => {
     setLoading(true);
     try {
-      let queryParams: { class_name?: string; section?: string; stream?: string; search?: string } = {
+      let queryParams: { class_name?: string; section?: string; stream?: string } = {
         class_name: selectedClass,
-        search: searchQuery,
       };
       if (selectedClass !== 'All' && selectedClass.includes('||')) {
         const [cls, sec, stm] = selectedClass.split('||');
@@ -187,7 +188,6 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           class_name: cls,
           section: sec || '__NONE__',
           stream: stm || '__NONE__',
-          search: searchQuery,
         };
       }
       const [list, cls] = await Promise.all([
@@ -201,7 +201,25 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [selectedClass, searchQuery, onFeedback]);
+  }, [selectedClass, onFeedback]);
+
+  const filteredDirectoryStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter((st) =>
+      [
+        st.full_name,
+        st.roll_no,
+        st.admission_no,
+        st.father_name,
+        st.phone,
+        st.father_phone,
+        st.class_name,
+        st.section,
+        st.stream,
+      ].some((v) => String(v || '').toLowerCase().includes(q))
+    );
+  }, [students, searchQuery]);
 
   const loadFeeData = useCallback(async () => {
     try {
@@ -516,19 +534,26 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     }
   };
 
-  const handleLinkFeeSibling = async () => {
+  const handleLinkFeeSibling = () => {
     const target = feeSibStudents.find((s) => String(s.id) === selectedFeeSibId);
     if (!selectedFeeStudent || !target) {
       onFeedback('error', 'Select a student from the class list to link.');
       return;
     }
+    setConfirmFeeSibCandidate(target);
+  };
+
+  const confirmAndLinkFeeSibling = async () => {
+    if (!selectedFeeStudent || !confirmFeeSibCandidate) return;
+    const target = confirmFeeSibCandidate;
     setLinkingFeeSib(true);
     try {
       const updated = await linkStudentSibling(selectedFeeStudent.id, {
         admission_no: target.admission_no,
       });
       selectFeeStudent(updated);
-      onFeedback('success', `${target.full_name} linked to family fee account!`);
+      setConfirmFeeSibCandidate(null);
+      onFeedback('success', `${target.full_name} linked & contact numbers synced!`);
     } catch (err: any) {
       onFeedback('error', err.message || 'Sibling not found.');
     } finally {
@@ -1372,6 +1397,13 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         </div>
 
         {/* Digital Fee Receipt Template Modal */}
+        <SiblingConfirmDialog
+          candidate={confirmFeeSibCandidate}
+          linking={linkingFeeSib}
+          onCancel={() => setConfirmFeeSibCandidate(null)}
+          onConfirm={confirmAndLinkFeeSibling}
+        />
+
         <AnimatePresence>
           {activeReceipt && (
             <FeeReceiptTemplate
@@ -1751,7 +1783,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           <div className="bg-white rounded-2xl p-12 text-center text-sm text-slate-500 border border-slate-200/80">
             Loading student profiles...
           </div>
-        ) : students.length === 0 ? (
+        ) : filteredDirectoryStudents.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80 space-y-2">
             <Users className="w-10 h-10 text-slate-300 mx-auto" />
             <h3 className="font-serif text-lg font-bold text-school-navy">No Students Found</h3>
@@ -1759,7 +1791,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           </div>
         ) : (
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden divide-y divide-slate-100">
-            {students.map((st) => (
+            {filteredDirectoryStudents.map((st) => (
               <div
                 key={st.id}
                 onClick={() => setProfileStudent(st)}
@@ -1938,7 +1970,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         <div className="bg-white rounded-2xl p-12 text-center text-sm text-slate-500 border border-slate-200/80">
           Loading student records...
         </div>
-      ) : students.length === 0 ? (
+      ) : filteredDirectoryStudents.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80 space-y-3">
           <Users className="w-10 h-10 text-slate-300 mx-auto" />
           <h3 className="font-serif text-lg font-bold text-school-navy">No Students Found</h3>
@@ -1964,7 +1996,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sortStudentList(students, sortBy).map((st) => {
+                {sortStudentList(filteredDirectoryStudents, sortBy).map((st) => {
                   const hasSibs = (st.siblings || []).length > 0;
                   const bal = hasSibs ? (st.family_balance_due ?? st.balance_due) : st.balance_due;
                   return (
