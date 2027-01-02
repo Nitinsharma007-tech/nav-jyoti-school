@@ -27,10 +27,10 @@ interface ClassManagementPanelProps {
 }
 
 const CLASS_ORDER = [
-  'Nursery', 'LKG', 'UKG',
-  'Class I', 'Class II', 'Class III', 'Class IV', 'Class V',
-  'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X',
-  'Class XI', 'Class XII', 'Alumni'
+  'Nursery', 'L.K.G', 'U.K.G',
+  '1st', '2nd', '3rd', '4th', '5th',
+  '6th', '7th', '8th', '9th', '10th',
+  '11th', '12th', 'Alumni'
 ];
 
 function getNextClass(current: string): string {

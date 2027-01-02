@@ -99,8 +99,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
     admission_no: student.admission_no || '',
     roll_no: student.roll_no || '',
     full_name: student.full_name || '',
-    class_name: student.class_name || 'Class X',
-    section: student.section || 'A',
+    class_name: student.class_name || '10th',
+    section: student.section || '',
     stream: student.stream || '',
     dob: student.dob || '',
     gender: student.gender || 'Male',
@@ -399,7 +399,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           <div className="flex-1 text-center sm:text-left space-y-2">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span className="px-3 py-1 rounded-full bg-blue-50 text-school-blue text-xs font-bold">
-                {form.class_name} • Sec {form.section}
+                {form.class_name}{form.section ? ` • Sec ${form.section}` : ''}
               </span>
               {form.stream && (
                 <span className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold">
@@ -504,10 +504,12 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   onChange={(e) => setForm({ ...form, stream: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
                 >
-                  <option value="">General / Not Applicable</option>
+                  <option value="">— None / General —</option>
+                  <option value="Arts">Arts</option>
+                  <option value="Commerce">Commerce</option>
+                  <option value="N.M./Medical">N.M./Medical</option>
                   <option value="Science (Non-Medical / PCM)">Science (Non-Medical / PCM)</option>
                   <option value="Science (Medical / PCB)">Science (Medical / PCB)</option>
-                  <option value="Commerce">Commerce</option>
                   <option value="Arts / Humanities">Arts / Humanities</option>
                 </select>
               </div>

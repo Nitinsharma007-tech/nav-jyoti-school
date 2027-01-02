@@ -62,13 +62,13 @@ interface StudentManagementPanelProps {
 }
 
 const STANDARD_CLASSES = [
-  'Nursery', 'LKG', 'UKG',
-  'Class I', 'Class II', 'Class III', 'Class IV', 'Class V',
-  'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X',
-  'Class XI', 'Class XII'
+  'Nursery', 'L.K.G', 'U.K.G',
+  '1st', '2nd', '3rd', '4th', '5th',
+  '6th', '7th', '8th', '9th', '10th',
+  '11th', '12th'
 ];
 
-const ADMISSION_ELIGIBLE_CLASSES = new Set(['Nursery', 'Class I', 'Class VI', 'Class IX', 'Class XI']);
+const ADMISSION_ELIGIBLE_CLASSES = new Set(['Nursery', 'L.K.G', 'U.K.G', '1st', '6th', '9th', '11th', 'Class I', 'Class VI', 'Class IX', 'Class XI']);
 
 export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   mode,
@@ -881,7 +881,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   >
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0 text-xs">
                       <span className="font-bold px-2.5 py-0.5 rounded-md bg-blue-50 text-school-blue">
-                        {st.class_name} ({st.section})
+                        {st.class_name}{st.section ? ` (${st.section})` : ''}{st.stream ? ` • ${st.stream}` : ''}
                       </span>
                       <span className="font-bold">Roll {st.roll_no}</span>
                       <span className="font-semibold truncate">{st.full_name}</span>
@@ -925,7 +925,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   Fee Collection Counter
                 </span>
                 <h3 className="font-serif text-lg font-bold">
-                  {selectedFeeStudent.full_name} • {selectedFeeStudent.class_name} ({selectedFeeStudent.section}) • Roll {selectedFeeStudent.roll_no}
+                  {selectedFeeStudent.full_name} • {selectedFeeStudent.class_name}{selectedFeeStudent.section ? ` (${selectedFeeStudent.section})` : ''}{selectedFeeStudent.stream ? ` • ${selectedFeeStudent.stream}` : ''} • Roll {selectedFeeStudent.roll_no}
                 </h3>
               </div>
               <button
@@ -950,7 +950,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-0.5 rounded-full">
-                    {selectedFeeStudent.class_name} • Sec {selectedFeeStudent.section} • Roll {selectedFeeStudent.roll_no}
+                    {selectedFeeStudent.class_name}{selectedFeeStudent.section ? ` • Sec ${selectedFeeStudent.section}` : ''}{selectedFeeStudent.stream ? ` • ${selectedFeeStudent.stream}` : ''} • Roll {selectedFeeStudent.roll_no}
                   </span>
                   <h3 className="font-serif text-xl font-bold text-school-navy mt-1">{selectedFeeStudent.full_name}</h3>
                   <p className="text-xs text-slate-500">Father: {selectedFeeStudent.father_name || '—'} • Adm: {selectedFeeStudent.admission_no}</p>
@@ -1931,6 +1931,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="py-3.5 px-4">Student</th>
                   <th className="py-3.5 px-3">Class</th>
+                  <th className="py-3.5 px-3">Section</th>
+                  <th className="py-3.5 px-3">Stream</th>
                   <th className="py-3.5 px-3">Roll No</th>
                   <th className="py-3.5 px-3">Admission No</th>
                   <th className="py-3.5 px-3">Phone</th>
@@ -1961,8 +1963,14 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-1 rounded-full">
-                          {st.class_name} ({st.section})
+                          {st.class_name}
                         </span>
+                      </td>
+                      <td className="py-3 px-3 text-slate-700 font-semibold whitespace-nowrap">
+                        {st.section || '—'}
+                      </td>
+                      <td className="py-3 px-3 text-purple-700 font-semibold whitespace-nowrap text-xs">
+                        {st.stream || '—'}
                       </td>
                       <td className="py-3 px-3 font-bold text-school-navy whitespace-nowrap">{st.roll_no}</td>
                       <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{st.admission_no}</td>

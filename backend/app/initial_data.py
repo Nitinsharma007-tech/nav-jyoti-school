@@ -200,6 +200,24 @@ def init_db():
             db.add(WebsiteSetting(key="initial_seed_completed", value="true"))
             db.commit()
 
+        # One-time normalization of imported class names into clean (Nursery, L.K.G, U.K.G, 1st..12th) + Section + Stream
+        norm_flag = db.query(WebsiteSetting).filter(WebsiteSetting.key == "class_normalization_v1").first()
+        if not norm_flag:
+            from app.api.endpoints.students import parse_class_section_stream
+            from app.models.student import Student as StuModel
+            changed_students = 0
+            for st in db.query(StuModel).all():
+                new_cls, new_sec, new_stm = parse_class_section_stream(st.class_name, "", st.stream or "")
+                if new_cls:
+                    st.class_name = new_cls
+                    st.section = new_sec
+                    st.stream = new_stm
+                    changed_students += 1
+            db.add(WebsiteSetting(key="class_normalization_v1", value="true"))
+            db.commit()
+            if changed_students:
+                print(f"Normalized {changed_students} student class/section/stream records.")
+
         # Ensure organized local upload folders exist (fast local check; Google Drive syncs on create/upload/promote)
         from app.core.storage import ensure_base_upload_folders, ensure_student_folder
         from app.models.student import Student
