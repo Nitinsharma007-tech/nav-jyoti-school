@@ -1138,22 +1138,30 @@ Write-Output $res.Text
 
 def _extract_text_via_ocr_space(contents: bytes, filename: str) -> str:
     """Cross-platform OCR via OCR.space REST API (runs on Render Linux with 0 MB local model RAM)."""
-    try:
-        import httpx
-        api_key = os.getenv("OCR_SPACE_API_KEY", "helloworld")
-        with httpx.Client(timeout=20.0) as client:
-            resp = client.post(
-                "https://api.ocr.space/parse/image",
-                data={"apikey": api_key, "language": "eng", "OCREngine": "2"},
-                files={"file": (filename or "document.jpg", contents)},
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                parsed = data.get("ParsedResults") or []
-                if parsed and isinstance(parsed, list):
-                    return "\n".join(str(p.get("ParsedText") or "") for p in parsed).strip()
-    except Exception:
-        pass
+    import mimetypes
+    import httpx
+    api_key = os.getenv("OCR_SPACE_API_KEY", "helloworld")
+    fname = filename or "document.jpg"
+    ext = os.path.splitext(fname)[1].lower()
+    mime = mimetypes.guess_type(fname)[0] or ("application/pdf" if ext == ".pdf" else "image/jpeg")
+    filetype = "PDF" if ext == ".pdf" else ext.lstrip(".").upper() or "JPG"
+
+    for engine in ("2", "1"):
+        try:
+            with httpx.Client(timeout=25.0) as client:
+                resp = client.post(
+                    "https://api.ocr.space/parse/image",
+                    data={"apikey": api_key, "language": "eng", "OCREngine": engine, "filetype": filetype},
+                    files={"file": (fname, contents, mime)},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    parsed = data.get("ParsedResults") or []
+                    text_out = "\n".join(str(p.get("ParsedText") or "") for p in parsed).strip()
+                    if text_out:
+                        return text_out
+        except Exception:
+            pass
     return ""
 
 

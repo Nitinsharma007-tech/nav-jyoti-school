@@ -115,6 +115,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     address: '',
     dob: '',
     gender: 'Male',
+    aadhaar_no: '',
     photo_url: '',
     annual_fee: '24000',
     uses_transport: false,
@@ -260,6 +261,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
       address: '',
       dob: '',
       gender: 'Male',
+      aadhaar_no: '',
       photo_url: '',
       annual_fee: '24000',
       uses_transport: false,
@@ -278,12 +280,11 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     setAddStep('details');
     const docs = student.documents || [];
     setModalDocuments(docs);
-    const hasDocs = docs.length > 0;
     setLockedFields({
-      full_name: hasDocs,
-      father_name: hasDocs,
-      mother_name: hasDocs,
-      dob: hasDocs,
+      full_name: false,
+      father_name: false,
+      mother_name: false,
+      dob: false,
     });
     const clsRule = classMaster.find((c) => c.class_name === student.class_name);
     const months = clsRule?.annual_months ?? 12;
@@ -300,6 +301,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
       address: student.address || '',
       dob: student.dob || '',
       gender: student.gender || 'Male',
+      aadhaar_no: student.aadhaar_no || '',
       photo_url: student.photo_url || '',
       annual_fee: String(student.annual_fee ?? 24000),
       uses_transport: Boolean(student.uses_transport),
@@ -366,6 +368,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         father_name: ext.father_name || prev.father_name,
         mother_name: ext.mother_name || prev.mother_name,
         dob: ext.dob || prev.dob,
+        aadhaar_no: ext.aadhaar_no || prev.aadhaar_no,
         gender: ext.gender || prev.gender,
       }));
       setLockedFields({
@@ -377,6 +380,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
       setAddStep('details');
       if (ext.full_name || ext.father_name || ext.mother_name || ext.dob || ext.aadhaar_no) {
         onFeedback('success', 'Document uploaded! Details extracted — you can review or edit any field.');
+      } else if (!res.raw_text_found) {
+        onFeedback('error', 'Document attached, but text could not be read (if it is a password-protected e-Aadhaar PDF, upload a photo/screenshot or enter details below).');
       } else {
         onFeedback('success', 'Document attached! Please enter or verify the student details below.');
       }
@@ -2109,7 +2114,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                       <Lock className="w-3.5 h-3.5 text-emerald-700" />
                       Verified Document Attached: {modalDocuments[0].file_name}
                     </span>
-                    <span className="text-[11px] font-bold uppercase text-emerald-700">Identity Locked</span>
+                    <span className="text-[11px] font-bold uppercase text-emerald-700">Editable</span>
                   </div>
                 )}
                 {/* Student Photo Upload */}
@@ -2257,7 +2262,17 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Aadhaar Number</label>
+                    <input
+                      type="text"
+                      placeholder="XXXX XXXX XXXX"
+                      value={studentForm.aadhaar_no}
+                      onChange={(e) => setStudentForm({ ...studentForm, aadhaar_no: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                    />
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Parent Phone</label>
                     <input
