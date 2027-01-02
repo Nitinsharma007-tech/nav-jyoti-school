@@ -57,6 +57,7 @@ import { useSchoolSettings } from '../../context/SchoolSettingsContext';
 import { FeeReceiptTemplate } from './FeeReceiptTemplate';
 import { StudentProfileView } from './StudentProfileView';
 import { SiblingConfirmDialog } from './SiblingConfirmDialog';
+import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 
 interface StudentManagementPanelProps {
   mode: 'directory' | 'add' | 'import' | 'fees' | 'profiles';
@@ -158,6 +159,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
   const [selectedFeeSibId, setSelectedFeeSibId] = useState<string>('');
   const [linkingFeeSib, setLinkingFeeSib] = useState(false);
   const [confirmFeeSibCandidate, setConfirmFeeSibCandidate] = useState<StudentRecord | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<StudentRecord | null>(null);
+  const [deletingStudent, setDeletingStudent] = useState(false);
   const [syncingSheet, setSyncingSheet] = useState(false);
   const [syncingStorage, setSyncingStorage] = useState(false);
   const [sheetUrl, setSheetUrl] = useState<string>('');
@@ -445,14 +448,22 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     }
   };
 
-  const handleDeleteStudent = async (student: StudentRecord) => {
-    if (!window.confirm(`Delete ${student.full_name} (${student.class_name} - Roll ${student.roll_no})?`)) return;
+  const handleDeleteStudent = (student: StudentRecord) => {
+    setDeleteCandidate(student);
+  };
+
+  const confirmDeleteStudent = async () => {
+    if (!deleteCandidate) return;
+    setDeletingStudent(true);
     try {
-      await deleteStudent(student.id);
+      await deleteStudent(deleteCandidate.id);
+      setDeleteCandidate(null);
       onFeedback('success', 'Student record removed.');
       loadDirectory();
     } catch (err: any) {
       onFeedback('error', err.message || 'Failed to delete student.');
+    } finally {
+      setDeletingStudent(false);
     }
   };
 
@@ -1705,7 +1716,14 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
             </form>
           )}
         </div>
-        {importModalElement}
+        <DeleteConfirmDialog
+        student={deleteCandidate}
+        deleting={deletingStudent}
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={confirmDeleteStudent}
+      />
+
+      {importModalElement}
       </motion.div>
     );
   }
@@ -2071,6 +2089,13 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
           </div>
         </div>
       )}
+
+      <DeleteConfirmDialog
+        student={deleteCandidate}
+        deleting={deletingStudent}
+        onCancel={() => setDeleteCandidate(null)}
+        onConfirm={confirmDeleteStudent}
+      />
 
       {importModalElement}
 
