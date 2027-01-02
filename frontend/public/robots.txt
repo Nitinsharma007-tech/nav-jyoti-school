@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://navjyotischool.edu.in/sitemap.xml
+Sitemap: https://nav-jyoti-school.pages.dev/sitemap.xml
