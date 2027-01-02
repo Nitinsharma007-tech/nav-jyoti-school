@@ -23,6 +23,7 @@ import {
   StudentDocumentRecord,
   ClassFeeMasterItem,
   TransportVillageItem,
+  getFeeUptoLabel,
   fetchFeeMaster,
   fetchStudents,
   updateStudent,
@@ -420,7 +421,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
             </p>
             <div className="flex flex-wrap justify-center sm:justify-start gap-4 pt-1 text-xs">
               <span>
-                {(student.siblings || []).length > 0 ? 'Family Total Fee: ' : 'Total Fee: '}
+                {(student.siblings || []).length > 0 ? 'Family Total Fee' : 'Total Fee'} ({getFeeUptoLabel(student)}):{' '}
                 <strong className="text-school-navy">
                   ₹{((student.siblings || []).length > 0 ? (student.family_total_fee ?? student.annual_fee) : student.annual_fee).toLocaleString('en-IN')}
                 </strong>
@@ -432,7 +433,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 </strong>
               </span>
               <span>
-                {(student.siblings || []).length > 0 ? 'Family Balance: ' : 'Balance: '}
+                {(student.siblings || []).length > 0 ? 'Family Balance' : 'Balance'} ({getFeeUptoLabel(student)}):{' '}
                 <strong className="text-amber-700">
                   ₹{((student.siblings || []).length > 0 ? (student.family_balance_due ?? student.balance_due) : student.balance_due).toLocaleString('en-IN')}
                 </strong>
@@ -776,7 +777,9 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-300 font-semibold">Total Payable Fee:</span>
+                  <span className="text-xs text-slate-300 font-semibold">
+                    Total Payable Fee ({applyCurrentSessionFee ? 'Up to Mar 28' : 'Up to Mar 27'}):
+                  </span>
                   <span className="text-lg font-bold text-school-gold">₹{computedProfileTotalFee.toLocaleString('en-IN')}</span>
                 </div>
               </div>

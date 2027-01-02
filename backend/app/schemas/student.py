@@ -156,6 +156,7 @@ class FeePaymentCreate(BaseModel):
     receipt_no: Optional[str] = None
     payment_mode: str = "Cash"
     fee_period: str = "Tuition Fee"
+    fee_upto: Optional[str] = ""
     payment_date: Optional[str] = None
     remarks: Optional[str] = ""
     concession: float = Field(default=0.0, ge=0)

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Printer, Download, X } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { FeePaymentRecord, StudentRecord } from '../../services/api';
+import { FeePaymentRecord, StudentRecord, getFeeUptoLabel } from '../../services/api';
 import { LiveSchoolSettings } from '../../context/SchoolSettingsContext';
 
 interface FeeReceiptTemplateProps {
@@ -155,6 +155,8 @@ function buildStandaloneReceiptHtml(
   const netBalance = hasSiblings
     ? Number(student.family_balance_due ?? student.balance_due ?? 0)
     : Number(student.balance_due ?? 0);
+  const feeUptoLabel = (receipt.fee_upto || '').trim() || getFeeUptoLabel(student);
+  const uptoSuffix = feeUptoLabel ? ` (${feeUptoLabel})` : '';
   const hasBreakdown = student.annual_fee !== undefined && breakdownRows.length > 0;
 
   let srCounter = 1;
@@ -206,7 +208,7 @@ function buildStandaloneReceiptHtml(
   const totalPayableHtml =
     student.annual_fee !== undefined
       ? `<tr style="background:#f1f5f9;">
-          <td colspan="2" style="padding:10px 14px;font-weight:800;font-size:13px;color:#0f2537;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">${hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}</td>
+          <td colspan="2" style="padding:10px 14px;font-weight:800;font-size:13px;color:#0f2537;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">${hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}${escHtml(uptoSuffix)}</td>
           <td style="padding:10px 14px;text-align:right;font-weight:800;font-size:13.5px;color:#0f2537;border-top:1.5px solid #cbd5e1;border-bottom:1px solid #cbd5e1;">&#8377;${totalPayable.toLocaleString('en-IN')}</td>
         </tr>`
       : '';
@@ -222,7 +224,7 @@ function buildStandaloneReceiptHtml(
   const balanceHtml =
     student.balance_due !== undefined
       ? `<tr style="background:#fffbeb;">
-          <td colspan="2" style="padding:11px 14px;font-weight:800;font-size:13px;color:#b45309;border-top:1.5px solid #fde68a;">${hasSiblings ? 'Net Family Balance Left' : 'Net Balance Left'}</td>
+          <td colspan="2" style="padding:11px 14px;font-weight:800;font-size:13px;color:#b45309;border-top:1.5px solid #fde68a;">${hasSiblings ? 'Net Family Balance Left' : 'Net Balance Left'}${escHtml(uptoSuffix)}</td>
           <td style="padding:11px 14px;text-align:right;font-weight:800;font-size:14px;color:#b45309;border-top:1.5px solid #fde68a;">&#8377;${netBalance.toLocaleString('en-IN')}</td>
         </tr>`
       : '';
@@ -480,6 +482,8 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
   const netBalance = hasSiblings
     ? Number(student.family_balance_due ?? student.balance_due ?? 0)
     : Number(student.balance_due ?? 0);
+  const feeUptoLabel = (receipt.fee_upto || '').trim() || getFeeUptoLabel(student);
+  const uptoSuffix = feeUptoLabel ? ` (${feeUptoLabel})` : '';
 
   const handlePrintTemplate = () => {
     const html = buildStandaloneReceiptHtml(receipt, student, settings);
@@ -643,7 +647,7 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
             {student.annual_fee !== undefined && (
               <div className="grid grid-cols-12 px-4 py-2.5 bg-slate-100 text-school-navy font-bold text-xs border-b border-slate-200">
                 <div className="col-span-9">
-                  {hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}
+                  {hasSiblings ? 'Total Fee to be Paid (Combined Family)' : 'Total Fee to be Paid'}{uptoSuffix}
                 </div>
                 <div className="col-span-3 text-right">₹{totalPayable.toLocaleString('en-IN')}</div>
               </div>
@@ -672,7 +676,7 @@ export const FeeReceiptTemplate: React.FC<FeeReceiptTemplateProps> = ({
             {student.balance_due !== undefined && (
               <div className="grid grid-cols-12 px-4 py-2.5 bg-amber-50/70 text-amber-800 text-xs border-t border-amber-200/80 font-bold">
                 <div className="col-span-9">
-                  {hasSiblings ? 'Net Family Balance Left' : 'Net Balance Left'}
+                  {hasSiblings ? 'Net Family Balance Left' : 'Net Balance Left'}{uptoSuffix}
                 </div>
                 <div className="col-span-3 text-right text-sm">
                   ₹{netBalance.toLocaleString('en-IN')}

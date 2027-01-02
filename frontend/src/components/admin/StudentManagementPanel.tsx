@@ -26,6 +26,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   StudentRecord,
   API_BASE,
+  getFeeUptoLabel,
   StudentDocumentRecord,
   FeePaymentRecord,
   ClassFeeMasterItem,
@@ -141,6 +142,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
     receipt_no: '',
     payment_mode: 'Cash',
     fee_period: 'Tuition Fee - Q1',
+    fee_upto: '',
     payment_date: new Date().toISOString().split('T')[0],
     remarks: '',
     concession: '',
@@ -455,6 +457,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
 
   const selectFeeStudent = (st: StudentRecord) => {
     setSelectedFeeStudent(st);
+    setFeeForm((prev) => ({ ...prev, fee_upto: getFeeUptoLabel(st) }));
   };
 
   const handleCollectFee = async (e: React.FormEvent) => {
@@ -472,6 +475,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         receipt_no: feeForm.receipt_no.trim() || undefined,
         payment_mode: feeForm.payment_mode,
         fee_period: feeForm.fee_period,
+        fee_upto: feeForm.fee_upto.trim() || undefined,
         payment_date: feeForm.payment_date,
         remarks: feeForm.remarks,
         concession: parseFloat(feeForm.concession) || 0,
@@ -888,8 +892,8 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <span className="text-xs font-bold text-amber-700">
                         {(st.siblings || []).length > 0
-                          ? `Family Bal: ₹${Number(st.family_balance_due ?? st.balance_due ?? 0).toLocaleString('en-IN')}`
-                          : `Bal: ₹${Number(st.balance_due ?? 0).toLocaleString('en-IN')}`}
+                          ? `Family Bal (${getFeeUptoLabel(st)}): ₹${Number(st.family_balance_due ?? st.balance_due ?? 0).toLocaleString('en-IN')}`
+                          : `Bal (${getFeeUptoLabel(st)}): ₹${Number(st.balance_due ?? 0).toLocaleString('en-IN')}`}
                       </span>
                       <button
                         type="button"
@@ -956,7 +960,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
                   <div className="text-[10px] uppercase font-bold text-slate-500">
-                    {(selectedFeeStudent.siblings || []).length > 0 ? 'Family Total' : 'Total Fee'}
+                    {(selectedFeeStudent.siblings || []).length > 0 ? 'Family Total' : 'Total Fee'} ({getFeeUptoLabel(selectedFeeStudent)})
                   </div>
                   <div className="text-base font-bold text-school-navy mt-0.5">
                     ₹{((selectedFeeStudent.siblings || []).length > 0
@@ -978,7 +982,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                 </div>
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
                   <div className="text-[10px] uppercase font-bold text-amber-800">
-                    {(selectedFeeStudent.siblings || []).length > 0 ? 'Family Balance' : 'Balance'}
+                    {(selectedFeeStudent.siblings || []).length > 0 ? 'Family Balance' : 'Balance'} ({getFeeUptoLabel(selectedFeeStudent)})
                   </div>
                   <div className="text-base font-bold text-amber-800 mt-0.5">
                     ₹{((selectedFeeStudent.siblings || []).length > 0
@@ -1216,7 +1220,20 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                       />
                     </div>
 
-                    <div className="sm:col-span-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                        Fee / Balance Up To (On Receipt)
+                      </label>
+                      <input
+                        type="text"
+                        value={feeForm.fee_upto}
+                        onChange={(e) => setFeeForm({ ...feeForm, fee_upto: e.target.value })}
+                        placeholder="e.g. Up to Mar 27 or Up to Mar 28"
+                        className="w-full px-4 py-2.5 rounded-xl border border-amber-200 bg-amber-50/30 text-sm font-semibold"
+                      />
+                    </div>
+
+                    <div>
                       <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
                         Receipt Number (Optional)
                       </label>
@@ -1224,7 +1241,7 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                         type="text"
                         value={feeForm.receipt_no}
                         onChange={(e) => setFeeForm({ ...feeForm, receipt_no: e.target.value })}
-                        placeholder="Leave blank to auto-generate (or enter manual receipt no, e.g. 1045)"
+                        placeholder="Leave blank to auto-generate (e.g. 1045)"
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
                       />
                     </div>
@@ -1954,7 +1971,9 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                         <span className={`font-bold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                           ₹{bal.toLocaleString('en-IN')}
                         </span>
-                        {hasSibs && <div className="text-[10px] text-slate-400">Family Bal</div>}
+                        <div className="text-[10px] text-slate-400">
+                          {hasSibs ? `Family • ${getFeeUptoLabel(st)}` : getFeeUptoLabel(st)}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">

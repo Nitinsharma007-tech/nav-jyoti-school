@@ -285,6 +285,19 @@ def save_fee_receipt_to_storage(receipt: dict, student: dict) -> None:
     total_paid = float(student.get("family_total_paid") if has_sibs else student.get("total_paid") or 0.0)
     net_balance = float(student.get("family_balance_due") if has_sibs else student.get("balance_due") or 0.0)
     amt_paid = float(receipt.get("amount_paid") or 0.0)
+    has_new_session = (
+        float(student.get("tuition_fee") or 0.0) > 0
+        or float(student.get("transport_fee") or 0.0) > 0
+        or float(student.get("admission_fee") or 0.0) > 0
+        or any(
+            float(sb.get("tuition_fee") or 0.0) > 0
+            or float(sb.get("transport_fee") or 0.0) > 0
+            or float(sb.get("admission_fee") or 0.0) > 0
+            for sb in siblings
+        )
+    )
+    fee_upto = str(receipt.get("fee_upto") or "").strip() or ("Up to Mar 28" if has_new_session else "Up to Mar 27")
+    upto_suffix = f" ({html.escape(fee_upto)})" if fee_upto else ""
 
     sib_html = ""
     if has_sibs:
@@ -333,10 +346,10 @@ def save_fee_receipt_to_storage(receipt: dict, student: dict) -> None:
       {sib_html}
       <tr><td>Fee Period / Head</td><td>{html.escape(str(receipt.get('fee_period') or ''))}</td></tr>
       <tr><td>Payment Mode</td><td>{html.escape(str(receipt.get('payment_mode') or ''))}</td></tr>
-      <tr><td>Total Payable Fee</td><td>&#8377;{total_fee:,.0f}</td></tr>
+      <tr><td>Total Payable Fee{upto_suffix}</td><td>&#8377;{total_fee:,.0f}</td></tr>
       <tr class="paid"><td>Amount Paid (This Receipt)</td><td>&#8377;{amt_paid:,.0f}</td></tr>
       <tr><td>Total Paid Till Date</td><td>&#8377;{total_paid:,.0f}</td></tr>
-      <tr class="bal"><td>Net Balance Left</td><td>&#8377;{net_balance:,.0f}</td></tr>
+      <tr class="bal"><td>Net Balance Left{upto_suffix}</td><td>&#8377;{net_balance:,.0f}</td></tr>
       <tr><td>Remarks</td><td>{html.escape(str(receipt.get('remarks') or '—'))}</td></tr>
       <tr><td>Collected By</td><td>{html.escape(str(receipt.get('collected_by') or 'School Administrator'))}</td></tr>
     </table>

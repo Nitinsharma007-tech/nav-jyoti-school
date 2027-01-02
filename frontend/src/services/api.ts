@@ -571,9 +571,29 @@ export interface FeePaymentRecord {
   amount_paid: number;
   payment_mode: string;
   fee_period: string;
+  fee_upto?: string;
   payment_date: string;
   remarks: string;
   collected_by: string;
+}
+
+export function getFeeUptoLabel(
+  student?: Partial<Pick<StudentRecord, 'tuition_fee' | 'transport_fee' | 'admission_fee' | 'additional_charges' | 'siblings'>> | null
+): string {
+  if (!student) return 'Up to Mar 27';
+  const selfHasNewSession =
+    Number(student.tuition_fee || 0) > 0 ||
+    Number(student.transport_fee || 0) > 0 ||
+    Number(student.admission_fee || 0) > 0 ||
+    Number(student.additional_charges || 0) > 0;
+  const sibHasNewSession = (student.siblings || []).some(
+    (sb) =>
+      Number(sb.tuition_fee || 0) > 0 ||
+      Number(sb.transport_fee || 0) > 0 ||
+      Number(sb.admission_fee || 0) > 0 ||
+      Number(sb.additional_charges || 0) > 0
+  );
+  return selfHasNewSession || sibHasNewSession ? 'Up to Mar 28' : 'Up to Mar 27';
 }
 
 export async function fetchStudents(params?: { class_name?: string; section?: string; search?: string }): Promise<StudentRecord[]> {
@@ -687,6 +707,7 @@ export async function recordStudentFeePayment(
     receipt_no?: string;
     payment_mode: string;
     fee_period: string;
+    fee_upto?: string;
     payment_date?: string;
     remarks?: string;
     concession?: number;
