@@ -1235,13 +1235,13 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-                        Receipt Number (Optional)
+                        Receipt Number
                       </label>
                       <input
                         type="text"
                         value={feeForm.receipt_no}
                         onChange={(e) => setFeeForm({ ...feeForm, receipt_no: e.target.value })}
-                        placeholder="Leave blank to auto-generate (e.g. 1045)"
+                        placeholder="Auto-continues from previous receipt (or type manual no.)"
                         className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
                       />
                     </div>

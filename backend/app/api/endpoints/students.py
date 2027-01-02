@@ -1628,6 +1628,33 @@ def unlink_sibling(
     return _serialize_student(student)
 
 
+def _next_receipt_number(db: Session) -> str:
+    """Return the next sequential receipt number based on the most recent FeePayment."""
+    recent = db.query(FeePayment.receipt_no).order_by(FeePayment.id.desc()).limit(50).all()
+    candidate = "1"
+    for (rno,) in recent:
+        val = (rno or "").strip()
+        if not val or re.search(r"-S\d+$", val):
+            continue
+        if re.match(r"^NJR-\d{8}-[0-9A-F]{4}$", val):
+            continue
+        m = re.match(r"^(.*?)(\d+)$", val)
+        if m:
+            prefix, digits = m.group(1), m.group(2)
+            next_num = int(digits) + 1
+            candidate = f"{prefix}{str(next_num).zfill(len(digits))}"
+            break
+
+    while db.query(FeePayment.id).filter(FeePayment.receipt_no == candidate).first():
+        m = re.match(r"^(.*?)(\d+)$", candidate)
+        if m:
+            prefix, digits = m.group(1), m.group(2)
+            candidate = f"{prefix}{str(int(digits) + 1).zfill(len(digits))}"
+        else:
+            candidate = f"{candidate}-1"
+    return candidate
+
+
 @router.post("/{student_id}/fees")
 def record_fee_payment(
     student_id: int,
@@ -1666,7 +1693,7 @@ def record_fee_payment(
             raise HTTPException(status_code=400, detail=f"Receipt No '{custom_receipt}' already exists.")
         base_receipt_no = custom_receipt
     else:
-        base_receipt_no = f"NJR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        base_receipt_no = _next_receipt_number(db)
     collector = admin.full_name or admin.username
 
     siblings: List[Student] = []
