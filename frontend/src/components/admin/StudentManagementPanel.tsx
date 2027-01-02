@@ -1948,19 +1948,19 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <div className="w-full overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Student</th>
-                  <th className="py-3.5 px-3">Class</th>
-                  <th className="py-3.5 px-3">Section</th>
-                  <th className="py-3.5 px-3">Stream</th>
-                  <th className="py-3.5 px-3">Roll No</th>
-                  <th className="py-3.5 px-3">Admission No</th>
-                  <th className="py-3.5 px-3">Phone</th>
-                  <th className="py-3.5 px-3 text-right">Balance</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-3">Student</th>
+                  <th className="py-3 px-2">Class</th>
+                  <th className="py-3 px-2">Sec</th>
+                  <th className="py-3 px-2">Stream</th>
+                  <th className="py-3 px-2">Roll No</th>
+                  <th className="py-3 px-2">Adm No</th>
+                  <th className="py-3 px-2">Phone</th>
+                  <th className="py-3 px-2 text-right">Balance</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1969,36 +1969,36 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                   const bal = hasSibs ? (st.family_balance_due ?? st.balance_due) : st.balance_due;
                   return (
                     <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-school-gold/60 flex-shrink-0 flex items-center justify-center">
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-100 border border-school-gold/60 flex-shrink-0 flex items-center justify-center">
                             {st.photo_url ? (
                               <img src={st.photo_url} alt={st.full_name} className="w-full h-full object-cover" />
                             ) : (
                               <Users className="w-4 h-4 text-slate-400" />
                             )}
                           </div>
-                          <div className="min-w-0">
+                          <div className="min-w-0 max-w-[140px]">
                             <div className="font-bold text-school-navy truncate">{st.full_name}</div>
-                            <div className="text-[11px] text-slate-500 truncate">Father: {st.father_name || '—'}</div>
+                            <div className="text-[10px] text-slate-500 truncate">Father: {st.father_name || '—'}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2.5 py-1 rounded-full">
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-school-blue bg-blue-50 px-2 py-0.5 rounded-full">
                           {st.class_name}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-slate-700 font-semibold whitespace-nowrap">
+                      <td className="py-2.5 px-2 text-slate-700 font-semibold whitespace-nowrap">
                         {st.section || '—'}
                       </td>
-                      <td className="py-3 px-3 text-purple-700 font-semibold whitespace-nowrap text-xs">
+                      <td className="py-2.5 px-2 text-purple-700 font-semibold whitespace-nowrap text-[11px]">
                         {st.stream || '—'}
                       </td>
-                      <td className="py-3 px-3 font-bold text-school-navy whitespace-nowrap">{st.roll_no}</td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{st.admission_no}</td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{st.phone || '—'}</td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <td className="py-2.5 px-2 font-bold text-school-navy whitespace-nowrap">{st.roll_no}</td>
+                      <td className="py-2.5 px-2 text-slate-600 whitespace-nowrap">{st.admission_no}</td>
+                      <td className="py-2.5 px-2 text-slate-600 whitespace-nowrap">{st.phone || '—'}</td>
+                      <td className="py-2.5 px-2 text-right whitespace-nowrap">
                         <span className={`font-bold ${bal > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                           ₹{bal.toLocaleString('en-IN')}
                         </span>
@@ -2006,14 +2006,14 @@ export const StudentManagementPanel: React.FC<StudentManagementPanelProps> = ({
                           {hasSibs ? `Family • ${getFeeUptoLabel(st)}` : getFeeUptoLabel(st)}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-2">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setProfileStudent(st)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-xs font-semibold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-school-navy hover:bg-school-blue text-white text-[11px] font-semibold transition-colors cursor-pointer"
                           >
                             <UserCheck className="w-3.5 h-3.5 text-school-gold" />
-                            <span>Profile & Docs</span>
+                            <span>Profile</span>
                           </button>
                           <button
                             onClick={() => openEditModal(st)}
