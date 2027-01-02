@@ -1056,14 +1056,11 @@ def bulk_delete_students(
 ):
     if not payload.student_ids:
         raise HTTPException(status_code=400, detail="No students selected")
-    students = db.query(Student).filter(Student.id.in_(payload.student_ids)).all()
-    count = len(students)
-    deleted_targets = [(st.class_name, st.full_name, st.admission_no) for st in students]
-    for st in students:
-        db.delete(st)
+    db.query(FeePayment).filter(FeePayment.student_id.in_(payload.student_ids)).delete(synchronize_session=False)
+    count = db.query(Student).filter(Student.id.in_(payload.student_ids)).delete(synchronize_session=False)
     db.commit()
-    for cls, name, adm in deleted_targets:
-        delete_student_folder(cls, name, adm)
+    from app.core.storage import sync_all_storage
+    background_tasks.add_task(sync_all_storage)
     background_tasks.add_task(sync_fee_sheet)
     return {"deleted": count}
 
@@ -1557,7 +1554,7 @@ def delete_student(
     target = (student.class_name, student.full_name, student.admission_no)
     db.delete(student)
     db.commit()
-    delete_student_folder(*target)
+    background_tasks.add_task(delete_student_folder, *target)
     background_tasks.add_task(sync_fee_sheet)
     return {"message": "Student record deleted"}
 
